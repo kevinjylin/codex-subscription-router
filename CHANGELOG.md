@@ -5,8 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-10
+
 ### Added
 
+- Support official ChatGPT build `38623` (`26.1209.21633`), with Codex CLI
+  `0.177.0-alpha.2.1`. Its renderer moved into a separate `webview.asar`, which
+  is now patched and sealed in the app's ASAR integrity list; main-process
+  files whose source changes drop their stale V8 code caches. Builds `25894`
+  and `26605` remain supported; `25679` is retired.
 - Show the current chat's 5-hour and weekly reset dates, local times and time
   zones, and countdowns in the upper-right Subscription section.
 
@@ -38,6 +45,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
   Chrome bridge after verifying every byte before its code signature.
 - Download a supported official build from the CDN when the appcast no longer
   lists it, so a release whose builds aged out of the feed still installs.
+- Accept build `25894`'s re-signed Chrome bridge after verifying every byte
+  before its code signature, so that supported build stages again.
+- Move chats between homes whose history databases are a migration apart,
+  as when one was last opened by a newer Codex: copy projection rows by shared
+  column instead of failing with a column-count mismatch.
+- Trust the router's signing team at every inlined native pipe team comparison;
+  build `38623` compares in four places instead of one.
 
 ### Removed
 
@@ -671,7 +685,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
 - Loopback-only, token-authenticated diagnostic UI states.
 - Source-only CI, draft release automation, security documentation, and smoke tests.
 
-[Unreleased]: https://github.com/braindead-dev/codex-subscription-router/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/braindead-dev/codex-subscription-router/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.31.0
 [0.30.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.30.0
 [0.29.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.29.0
 [0.28.2]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.28.2

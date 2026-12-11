@@ -14,24 +14,29 @@ import chrome_bridge
 
 class ChromeBridgeTests(unittest.TestCase):
     def test_approved_binary_still_requires_original_calls_and_empty_padding(self):
-        data = bytearray(chrome_bridge.SHIM_OFFSET + len(chrome_bridge._SHIM))
-        for call in chrome_bridge.TEAM_COMPARISONS:
-            data[call:call + 4] = chrome_bridge.branch(call, chrome_bridge.MEMCMP_OFFSET, link=True)
+        for layout in (chrome_bridge.LAYOUT_26605, chrome_bridge.LAYOUT_38623):
+            with self.subTest(layout=layout):
+                self.check_layout(layout)
+
+    def check_layout(self, layout):
+        data = bytearray(layout.shim + len(chrome_bridge._SHIM))
+        for call in layout.team_comparisons:
+            data[call:call + 4] = chrome_bridge.branch(call, layout.memcmp, link=True)
         original = bytes(data)
-        with patch.object(chrome_bridge, 'HOST_SHA256S', {hashlib.sha256(original).hexdigest()}):
+        with patch.object(chrome_bridge, 'HOST_LAYOUTS', {hashlib.sha256(original).hexdigest(): layout}):
             patched = chrome_bridge.patch_bridge(original, 'C5467MV9FT')
-            for call in chrome_bridge.TEAM_COMPARISONS:
-                self.assertEqual(patched[call:call + 4], chrome_bridge.branch(call, chrome_bridge.SHIM_OFFSET, link=True))
-            changed = set(range(chrome_bridge.SHIM_OFFSET, len(data)))
-            for call in chrome_bridge.TEAM_COMPARISONS:
+            for call in layout.team_comparisons:
+                self.assertEqual(patched[call:call + 4], chrome_bridge.branch(call, layout.shim, link=True))
+            changed = set(range(layout.shim, len(data)))
+            for call in layout.team_comparisons:
                 changed.update(range(call, call + 4))
             self.assertTrue(all(a == b for i, (a, b) in enumerate(zip(original, patched)) if i not in changed))
-        for offset, message in ((chrome_bridge.SHIM_OFFSET, 'padding changed'),
-                                *((call, 'team comparison changed') for call in chrome_bridge.TEAM_COMPARISONS)):
+        for offset, message in ((layout.shim, 'padding changed'),
+                                *((call, 'team comparison changed') for call in layout.team_comparisons)):
             with self.subTest(offset=offset):
                 changed = bytearray(original)
                 changed[offset] ^= 1
-                with patch.object(chrome_bridge, 'HOST_SHA256S', {hashlib.sha256(changed).hexdigest()}):
+                with patch.object(chrome_bridge, 'HOST_LAYOUTS', {hashlib.sha256(changed).hexdigest(): layout}):
                     with self.assertRaisesRegex(RuntimeError, message):
                         chrome_bridge.patch_bridge(bytes(changed), 'C5467MV9FT')
 
@@ -69,7 +74,7 @@ class ChromeBridgeTests(unittest.TestCase):
             root = Path(temporary)
             code = ".text\n"
             for name, team in (("router_compare", "C5467MV9FT"), ("rotated_compare", "A111111111")):
-                shim = chrome_bridge.team_comparison_shim(team)
+                shim = chrome_bridge.team_comparison_shim(team, chrome_bridge.LAYOUT_38623)
                 code += f".globl _{name}\n_{name}:\n.byte " + ",".join(str(b) for b in shim[:-4]) + "\nb _memcmp\n"
             assembly = root / "compare.s"
             assembly.write_text(code)

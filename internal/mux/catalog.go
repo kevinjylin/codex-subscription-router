@@ -190,15 +190,24 @@ func mirrorThreads(ownerDB, targetDB string, targetColumns map[string]struct{}) 
 }
 
 func threadColumns(database string) (map[string]struct{}, error) {
-	out, err := querySQLite(database, "SELECT name FROM pragma_table_info('threads');")
+	names, err := tableColumns(database, "threads")
 	if err != nil {
 		return nil, err
 	}
-	columns := make(map[string]struct{})
-	for _, name := range splitLines(out) {
+	columns := make(map[string]struct{}, len(names))
+	for _, name := range names {
 		columns[name] = struct{}{}
 	}
 	return columns, nil
+}
+
+// tableColumns lists a table's columns in declaration order.
+func tableColumns(database, table string) ([]string, error) {
+	out, err := querySQLite(database, fmt.Sprintf("SELECT name FROM pragma_table_info('%s');", escapeSQLLiteral(table)))
+	if err != nil {
+		return nil, err
+	}
+	return splitLines(out), nil
 }
 
 func requiredThreadColumns(database string) ([]string, error) {

@@ -17,11 +17,15 @@ for (const source of sources) test(`reset ${source.match(/^function (\w+)/)[1]} 
     writes.push({ key: Array.from(key), data: update({ available_count: 2, credits: [{ id: "credit", status: "available" }] }) });
   } };
   const invalidate = key => { invalidations.push(Array.from(key)); };
+  // Each build minifies the query-library modules to different names.
+  const name = pattern => source.match(pattern)[1];
   const context = vm.createContext({
     window: {}, Symbol, Promise, Math,
-    r: { c: () => cache }, s: { jE: () => client }, T: { B: () => invalidate },
-    o: { n: options => options },
-    z: () => { throw Error("must not reset the primary account"); },
+    [name(/\(0,([\w$]+)\.c\)\(3\)/)]: { c: () => cache },
+    [name(/\(0,([\w$]+)\.jE\)\(\)/)]: { jE: () => client },
+    [name(/\(0,([\w$]+)\.B\)\(\)/)]: { B: () => invalidate },
+    [name(/\(0,([\w$]+)\.n\)\(e\)\}$/)]: { n: options => options },
+    [name(/:([\w$]+)\(codexMuxInput\)\)/)]: () => { throw Error("must not reset the primary account"); },
     codexMuxConsumeRateLimitReset: (account, input) => {
       requests.push({ account, input });
       return new Promise(resolve => { finish = resolve; });

@@ -11,7 +11,7 @@ function codexMuxForkTitles(store, conversations) {
       event.turnId == null ||
       event.hasPendingContinuation ||
       inFlight.has(event.conversationId) ||
-      conversations.getStreamRole(event.conversationId)?.role !== "owner"
+      !codexMuxStreamsConversation(conversations, event.conversationId)
     ) {
       return;
     }
@@ -41,6 +41,14 @@ function codexMuxForkTitles(store, conversations) {
       request,
     }).finally(() => inFlight.delete(event.conversationId));
   });
+}
+
+// Only the window that streams a thread titles it. Build 26605 names that
+// window the stream "owner"; later builds track local history subscriptions.
+function codexMuxStreamsConversation(conversations, conversationId) {
+  return typeof conversations.getStreamRole === "function"
+    ? conversations.getStreamRole(conversationId)?.role === "owner"
+    : conversations.hasLocalHistorySubscription(conversationId);
 }
 
 async function codexMuxTitleFork(

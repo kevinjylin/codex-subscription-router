@@ -74,7 +74,7 @@ npm ci --ignore-scripts && npm run check
 python3 scripts/verify_build.py --source <app>
 ```
 
-`verify_build.py` applies every app.asar patch in a temporary directory, parses
+`verify_build.py` applies every ASAR patch in a temporary directory, parses
 each changed file, and prints the hash for `SUPPORTED_BUILDS`. On Henry's Mac,
 also build the real app into a stage while his keeps running:
 

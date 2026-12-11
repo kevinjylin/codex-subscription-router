@@ -69,6 +69,8 @@ class SourceBuild:
     """What one official build must contain before it is patched."""
 
     asar_sha256: str
+    # Builds since 38623 keep the renderer in its own webview.asar.
+    webview_asar_sha256: str = ""
     cua_identifier_replacements: int = 49
     asar_cua_identifier_replacements: int = 8
     cua_service_layout: tuple[tuple[str, int], ...] = (("Codex Computer Use.app", 17),)
@@ -76,14 +78,17 @@ class SourceBuild:
 
 # Newest three official builds, keyed by (version, build).
 SUPPORTED_BUILDS = {
-    ('26.1103.41825', '25679'): SourceBuild(
-        '766faa8a3da8f6d6902c751d5b6b29395a6c5bf3c966ef7f8ca3f629d931df85'
-    ),
     ('26.1103.60933', '25894'): SourceBuild(
         'a77588b2dcfa9b394d722dd8c2c8b13d3a09bacd49c839cc715245742dba6048'
     ),
     ('26.1106.51428', '26605'): SourceBuild(
         '3695c17edcab8d66c1e5f2faa03e07826a59a39bf78b369ec87854547d4843c1'
+    ),
+    ('26.1209.21633', '38623'): SourceBuild(
+        '4bfbdebd4cddf923266f7458d8b48eb450b59331fd6d5bc1d78dac10cc807a82',
+        webview_asar_sha256='38b0c25945cf61fbb6e51ba38a70c657ce45889cba1fe9d023a52f0c48cab147',
+        # Adds the authorization plugin's `.remote` service and /tmp prefix.
+        cua_identifier_replacements=52,
     ),
 }
 
@@ -385,24 +390,57 @@ def patch_native_pipe_signing_team(
     # Strip the old signature so certificate bytes cannot match the code constant.
     run(["codesign", "--remove-signature", str(module)])
 
-    def team_instructions(team: str) -> bytes:
-        # arm64 also inlines the ten-byte comparison into x13 and w14.
+    def halfwords(team: str) -> list[int]:
         encoded = team.encode("ascii")
-        words = [int.from_bytes(encoded[i:i + 2], "little") for i in range(0, 10, 2)]
-        opcodes = (0xD280000D, 0xF2A0000D, 0xF2C0000D, 0xF2E0000D, 0x5280000E)
-        return b"".join(
-            (opcode | word << 5).to_bytes(4, "little")
-            for opcode, word in zip(opcodes, words)
+        return [int.from_bytes(encoded[i:i + 2], "little") for i in range(0, 10, 2)]
+
+    def word(data: bytes, offset: int) -> int:
+        return int.from_bytes(data[offset:offset + 4], "little")
+
+    # arm64 inlines each ten-byte comparison: movz/movk build the first eight
+    # bytes in an x register that a `cmp` reads, and a `mov w, #imm` feeding a
+    # `ccmp` holds the last two. 26605 compares once (x13, w14); 38623 builds
+    # the eight bytes three times and compares four times in varying registers.
+    original = OPENAI_DISTRIBUTION_TEAM_IDENTIFIER.encode("ascii")
+    *head, last = halfwords(OPENAI_DISTRIBUTION_TEAM_IDENTIFIER)
+    wide = (0xD2800000, 0xF2A00000, 0xF2C00000, 0xF2E00000)
+    data = module.read_bytes()
+
+    def feeds(offset: int, mask: int, opcode: int, reach: int) -> bool:
+        register = word(data, offset) & 0x1F
+        return any(
+            word(data, offset + 4 * step) & mask == opcode | register << 16
+            for step in range(1, reach + 1)
         )
 
-    original = OPENAI_DISTRIBUTION_TEAM_IDENTIFIER.encode("ascii")
-    original_instructions = team_instructions(OPENAI_DISTRIBUTION_TEAM_IDENTIFIER)
-    data = module.read_bytes()
-    if data.count(original) != 1 or data.count(original_instructions) != 1:
+    sites = [
+        offset for offset in range(0, len(data) - 15, 4)
+        if all(
+            word(data, offset + 4 * index) == opcode | value << 5 | (word(data, offset) & 0x1F)
+            for index, (opcode, value) in enumerate(zip(wide, head))
+        )
+    ]
+    tails = [offset for offset in range(0, len(data) - 3, 4) if word(data, offset) & ~0x1F == 0x52800000 | last << 5]
+    if (
+        data.count(original) != 1
+        or not sites
+        or len(tails) < len(sites)
+        # Each value reaches its compare within 160 instructions: 26605
+        # schedules them about 130 apart, 38623 within six.
+        or not all(feeds(offset, 0xFFFFFC1F, 0xEB00001F, 160) for offset in sites)  # cmp xN, xR
+        or not all(feeds(offset, 0xFFFF0C10, 0x7A400000, 160) for offset in tails)  # ccmp wN, wS
+    ):
         raise RuntimeError("expected exactly one native pipe signing team constant and comparison")
-    module.write_bytes(data.replace(original, team_identifier.encode("ascii")).replace(
-        original_instructions, team_instructions(team_identifier)
-    ))
+    patched = bytearray(data.replace(original, team_identifier.encode("ascii")))
+    replacement = halfwords(team_identifier)
+    for offset in sites:
+        register = word(data, offset) & 0x1F
+        for index, (opcode, value) in enumerate(zip(wide, replacement[:4])):
+            patched[offset + 4 * index:offset + 4 * index + 4] = (opcode | value << 5 | register).to_bytes(4, "little")
+    for offset in tails:
+        register = word(data, offset) & 0x1F
+        patched[offset:offset + 4] = (0x52800000 | replacement[4] << 5 | register).to_bytes(4, "little")
+    module.write_bytes(bytes(patched))
     sign_runtime_executable(module, identity, entitlements=None)
     run(["codesign", "--verify", "--strict", str(module)])
 
@@ -1064,7 +1102,7 @@ class RendererBuild:
     profile_page_patches: tuple[tuple[str, str], ...] = ()
 
 
-RENDERER_BUILD_25679 = RendererBuild(
+RENDERER_BUILD_25894 = RendererBuild(
     marker="(0,o.jsx)(tJ,{accountIcon:m,accountSwitcher:e2,additionalItems:i,displayName:x,showWorkspaceSettings:w,identityItems:_,isOverlayOpen:tv,onCloseMenu:tx,onCopyUserId:y,onLogOut:v,onOpenChatGptAnalytics:a,onOpenPersonalization:s,onOpenProfile:b,onOpenSettings:ot,onOpenWorkspaceSettings:l,profileTrailing:r,personalPlanLabel:C,onTogglePet:c,petShortcut:nj,settingsShortcut:nI,usageItems:I,workspaceInviteItem:ol})",
     data_anchor="class F{hostId;dispatchMessage;useHostRequestScheduler;getThreadAccess;getRequestRejection;requestClientId=(0,A.A)();appServerVersion=null;",
     menu_identifiers={
@@ -1206,10 +1244,8 @@ RENDERER_BUILD_25679 = RendererBuild(
     ),
 )
 
-RENDERER_BUILD_25894 = RENDERER_BUILD_25679
-
 RENDERER_BUILD_26605 = replace(
-    RENDERER_BUILD_25679,
+    RENDERER_BUILD_25894,
     marker="(0,o.jsx)(tX,{accountIcon:m,accountSwitcher:te,additionalItems:i,displayName:x,showWorkspaceSettings:_,identityItems:y,isOverlayOpen:tM,onCloseMenu:tj,onCopyUserId:w,logoutItem:b,onOpenChatGptAnalytics:a,onOpenPersonalization:l,onOpenProfile:v,onOpenSettings:od,onOpenWorkspaceSettings:s,profileTrailing:r,personalPlanLabel:C,onTogglePet:c,petShortcut:nE,settingsShortcut:nP,usageItems:A,workspaceInviteItem:o_})",
     menu_anchor="function t7(e){var t;let n,a,l,h,b,B,ei,ea,eb,eA,eE,eD,eR,eZ,eG,eF,eB,eV,ez,eJ,eY,eq,eQ,eK,eX,e1,e0,e3,e6,e4,e5,e9,e8,e7,te,tt,tn,to,ti,ta,tl,ts,tr,tc,td,tu,tp,th,tm,tf,tg,tC,tx,t_,ty=(0,i.c)(346),",
     menu_identifiers={
@@ -1310,7 +1346,152 @@ RENDERER_BUILD_26605 = replace(
     ),
 )
 
-RENDERER_BUILDS = (RENDERER_BUILD_25679, RENDERER_BUILD_26605)
+RENDERER_BUILD_38623 = RendererBuild(
+    marker="(0,l.jsx)(t9,{embeddedMenu:lx,accountIcon:m,accountSwitcher:ta,additionalItems:o,analyticsItem:lD,displayName:x,showWorkspaceSettings:lU,identityItems:w,isOverlayOpen:tE,onCloseMenu:tS,onCopyUserId:_,logoutItem:y,onOpenPersonalization:s,onOpenProfile:v,onOpenSettings:lA,onOpenWorkspaceSettings:i,profileMenuOpen:tT,profileTrailing:r,personalPlanLabel:g,onTogglePet:c,petShortcut:nq,settingsShortcut:nY,usageItems:A,workspaceInviteItem:lM,workspaceSettingsTrailing:nh})",
+    data_anchor="class q{hostId;transport;useHostRequestScheduler;getThreadAccess;getRequestRejection;requestClientId=(0,b.A)();appServerVersion=null;",
+    menu_identifiers={
+        "e7": "l",
+        "kXc": "w",
+        "Lo": "g.gh",
+        "Q": "ew.u",
+        "BW": "F.qf",
+        "QLs": "Z.w",
+        "_H": "L.tJ",
+        "CH": "L.ms",
+        "jLa": "N.Dv",
+        "lt": "n(\"V6y6\").jE",
+        "Rv": "n(\"tSEg\").GD",
+        "RD": "n(\"ho10\")",
+    },
+    menu_anchor="function nw(e){var t;let n,o,s,u,_,W,et,en,ek,eb,eD,eR,ez,eF,eH,eG,eB,eY,eq,eJ,eK,eQ,eZ,eX,e0,e5,e1,e3,e7,e6,e8,e4,e9,te,tt,tn,tl,ta,to,ts,ti,tr,tc,td,tu,tp,th,tm,tf,tg,tx,tw,t_,ty,tv,tA=(0,a.c)(388),",
+    settings_slot=(
+        "function am(){let e,t,a,r,l,i=(0,n.c)(8),o=(0,h.Ul)(S.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(ax,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(av,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(v.A,{id:\"settings.overview.general-settings\",defaultMessage:\"Set your app language and other preferences\"}),a=(0,s.jsx)(eL.s,{slug:\"general-settings\"}),i[3]=t,i[4]=a):(t=i[3],a=i[4]),i[5]===Symbol.for(\"react.memo_cache_sentinel\")?(r=(0,s.jsx)(b.m,{name:\"toys\",children:(0,s.jsx)(tj,{})}),i[5]=r):r=i[5],i[6]!==e?(l=(0,s.jsxs)(eb.P,{overview:t,title:a,children:[e,r]}),i[6]=e,i[7]=l):l=i[7],l}",
+        "function am(){let e,t,a,r,l,i=(0,n.c)(8),o=(0,h.Ul)(S.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(ax,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(av,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(v.A,{id:\"settings.overview.general-settings\",defaultMessage:\"Set your app language and other preferences\"}),a=(0,s.jsx)(eL.s,{slug:\"general-settings\"}),i[3]=t,i[4]=a):(t=i[3],a=i[4]),i[5]===Symbol.for(\"react.memo_cache_sentinel\")?(r=(0,s.jsx)(b.m,{name:\"toys\",children:(0,s.jsx)(tj,{})}),i[5]=r):r=i[5],i[6]!==e?(l=(0,s.jsxs)(eb.P,{overview:t,title:a,children:[e,(0,s.jsx)(globalThis.CodexMuxSettings,{Group:G.X,Stack:P.t,Row:eE.ic,Button:K.$,Switch:I.l}),r]}),i[6]=e,i[7]=l):l=i[7],l}",
+    ),
+    settings_probes=(
+        "function U(){let e,t,a,r=(0,n.c)(8),l=(0,h.gh)(E.u),i=(0,y.A)(),o=(0,L.iK)(m.Szl.showEducationalTips);return r[0]!==l?(e=e=>{(0,L.gc)(l,m.Szl.showEducationalTips,e)},r[0]=l,r[1]=e):e=r[1],r[2]!==i?(t=i.formatMessage(N.$j.composerTips.title),r[2]=i,r[3]=t):t=r[3],r[4]!==o||r[5]!==e||r[6]!==t?(a=(0,s.jsx)(F.GC,{entry:N.$j.composerTips,control:(0,s.jsx)(I.l,{checked:o,onChange:e,ariaLabel:t})}),r[4]=o,r[5]=e,r[6]=t,r[7]=a):a=r[7],a}",
+        "(0,s.jsxs)(G.X,{children:[t,(0,s.jsx)(G.X.Content,{children:(0,s.jsx)(P.t,{children:(0,s.jsx)(U,{})})})]})",
+        "(0,s.jsx)(K.$,{color:\"ghost\",disabled:C,size:\"toolbar\",type:\"button\",onClick:d,children:u})",
+        "(0,s.jsx)(eE.ic,{description:(0,s.jsx)(v.A,{id:\"settings.appearance.themePreset.help\"",
+    ),
+    plugin_request_checks=(
+        "listMcpServers(e,t){return function(e,t,n,r,i){",
+        "u=e.sendRequest(\"mcpServerStatus/list\",n,a)",
+    ),
+    reset_query=(
+        "function w(){let e,t=(0,r.c)(1);return(0,m.As)(),(0,l.Ul)(null),t[0]===Symbol.for(\"react.memo_cache_sentinel\")?(e={queryKey:[\"rate-limit-reset-credits\"],queryFn:O,select:P,refetchInterval:E.D.ONE_MINUTE,staleTime:E.D.FIVE_SECONDS},t[0]=e):e=t[0],(0,i.I)(e)}",
+        "function w(){(0,m.As)(),(0,l.Ul)(null);let e=window.__codexMuxResetAccountId;return(0,i.I)({queryKey:[\"rate-limit-reset-credits\",e??\"primary\"],queryFn:e?()=>codexMuxRateLimitResets(e):O,select:P,refetchInterval:E.D.ONE_MINUTE,staleTime:E.D.FIVE_SECONDS})}",
+    ),
+    reset_mutation=(
+        "function R(){let e,t=(0,r.c)(3),n=(0,a.jE)(),i=(0,v.B)();return t[0]!==i||t[1]!==n?(e={mutationFn:N,onSuccess:(e,t)=>{let{creditId:r}=t,a=e.code;if(\"reset\"===a||\"already_redeemed\"===a){let t=\"reset\"===e.code?e.credit?.id??r:r;n.setQueryData([\"rate-limit-reset-credits\"],e=>(function(e,t,n){if(null==e)return e;if(null==n)return\"reset\"===t?{...e,available_count:Math.max(e.available_count-1,0)}:e;let r=e.credits.find(e=>e.id===n);return null==r?e:{...e,available_count:\"available\"===r.status?Math.max(e.available_count-1,0):e.available_count,credits:e.credits.filter(e=>e.id!==n)}})(e,a,t))}Promise.all([i([\"rate-limit-status\"]),i([\"rate-limit-reset-credits\"])])}},t[0]=i,t[1]=n,t[2]=e):e=t[2],(0,s.n)(e)}",
+        "function R(){let e,t=(0,r.c)(3),n=(0,a.jE)(),i=(0,v.B)();return t[0]!==i||t[1]!==n?(e={mutationFn:async codexMuxInput=>{const codexMuxId=window.__codexMuxResetAccountId;const codexMuxResult=await(codexMuxId?codexMuxConsumeRateLimitReset(codexMuxId,codexMuxInput):N(codexMuxInput));return{...codexMuxResult,codexMuxAccountId:codexMuxId??\"primary\"}},onSuccess:(e,t)=>{const codexMuxId=e.codexMuxAccountId;let{creditId:r}=t,a=e.code;if(\"reset\"===a||\"already_redeemed\"===a){let t=\"reset\"===e.code?e.credit?.id??r:r;n.setQueryData([\"rate-limit-reset-credits\",codexMuxId],e=>(function(e,t,n){if(null==e)return e;if(null==n)return\"reset\"===t?{...e,available_count:Math.max(e.available_count-1,0)}:e;let r=e.credits.find(e=>e.id===n);return null==r?e:{...e,available_count:\"available\"===r.status?Math.max(e.available_count-1,0):e.available_count,credits:e.credits.filter(e=>e.id!==n)}})(e,a,t))}Promise.all([i([\"rate-limit-status\"]),i([\"rate-limit-reset-credits\",codexMuxId])])}},t[0]=i,t[1]=n,t[2]=e):e=t[2],(0,s.n)(e)}",
+    ),
+    usage_modal="function ea(e){let t,a,l,r,d=(0,s.c)(29),{defaultResetCreditsOpen:o,",
+    usage_windows="let _=l;if(null!=R){let e;return d[8]!==w",
+    usage_header=(
+        "z[45]===Symbol.for(\"react.memo_cache_sentinel\")?(M=(0,i.jsx)(O.OO,{children:(0,i.jsx)(O.c7,{title:(0,i.jsx)(N.L3,{asChild:!0,children:(0,i.jsx)(\"h2\",{className:\"m-0\",children:(0,i.jsx)(o.A,{id:\"codex.rateLimitResetPromptModal.usageTrackingHeading\",defaultMessage:\"Usage\"})})})})}),z[45]=M):M=z[45]",
+        "M=(0,i.jsxs)(O.OO,{children:[(0,i.jsx)(O.c7,{title:(0,i.jsx)(N.L3,{asChild:!0,children:(0,i.jsx)(\"h2\",{className:\"m-0\",children:(0,i.jsx)(o.A,{id:\"codex.rateLimitResetPromptModal.usageTrackingHeading\",defaultMessage:\"Usage\"})})})}),window.__codexMuxResetAccountSelector??null]})",
+    ),
+    profile_avatar=(
+        "avatar:(0,l.jsxs)(\"div\",{className:\"relative z-10\",children:[(0,l.jsxs)(\"div\",{\"aria-disabled\":lH,\"data-profile-sticker-photo\":!0,\"data-sticker-ui\":lU?\"\":void 0,className:(0,d.A)(\"group relative flex rounded-full outline-none\",",
+        "avatar:(0,l.jsxs)(\"div\",{className:\"relative z-10\",children:[tB?.is_self?(globalThis.CodexMuxProfileAvatarStack?.({onSelect:()=>tN.refetch()})??null):null,(0,l.jsxs)(\"div\",{\"aria-disabled\":lH,\"data-profile-sticker-photo\":!0,\"data-sticker-ui\":lU?\"\":void 0,className:(0,d.A)(tB?.is_self&&globalThis.CodexMuxProfileAvatarStack?\"hidden\":\"group relative flex rounded-full outline-none\",",
+    ),
+    profile_name=(
+        "displayName:(0,l.jsx)(\"span\",{className:\"block\",\"data-profile-sticker-exclusion\":!0,children:aC})",
+        "displayName:(0,l.jsx)(\"span\",{className:\"block\",\"data-profile-sticker-exclusion\":!0,children:tB?.codexMuxIdentity&&!i_?(globalThis.__codexMuxSelectedProfileAccountId?tB.codexMuxIdentity.display_name??null:null):aC})",
+    ),
+    profile_identity=(
+        ",username:aA}),ta[267]=ic",
+        ",username:tB?.codexMuxIdentity&&!i_?(globalThis.__codexMuxSelectedProfileAccountId&&tB.codexMuxIdentity.username?\"@\"+tB.codexMuxIdentity.username:null):aA}),ta[267]=ic",
+    ),
+    plugin_scope=(
+        "(C=(0,a.jsx)(ei.P,{title:y,subtitle:j,action:P,children:W})",
+        "(C=(0,a.jsx)(ei.P,{title:y,subtitle:j,action:P,children:[globalThis.CodexMuxPluginScope?.()??null,W]})",
+    ),
+    thread_identifiers={
+        "K": "A.x",
+    },
+    thread_anchor="function o$(e){let t,n,o,i,c,d,u,m,g,h,p,f,v,y,j,b,I,S,C=(0,a.c)(76),",
+    thread_sections=(
+        "(f=(0,l.jsxs)(l.Fragment,{children:[c,d,u,m,g,h,p]}),C[35]=m",
+        "(f=(0,l.jsxs)(l.Fragment,{children:[c,d,u,m,g,(0,l.jsx)(CodexMuxThreadSubscription,{}),h,p]}),C[35]=m",
+    ),
+    composer_actions=(
+        "(0,l.jsxs)(P.r.FooterActions,{alignEnd:eh,spacing:ev.isFloatingChatSurface?\"normal\":\"none\",children:[er,null!=ei?(0,l.jsx)(\"div\",{className:(0,a.A)(\"flex items-center\",!ev.isFloatingChatSurface&&\"ms-2\"),children:ei}):null]})",
+    ),
+    session_message=(
+        "case\"user-message\":{let e,a,i,s,c,u,p,h,g,v,y,w,b,S,N,L,U,z,K,q,H,J,Q,Y,X,et,en;W[29]!==es?",
+        "case\"user-message\":{{let codexMuxCard=globalThis.codexMuxSessionMessage(B,{conversationId:es,cwd:ep,hostId:ef,compactActions:ty},codexMuxNativeMessage);if(codexMuxCard)return codexMuxCard;}let e,a,i,s,c,u,p,h,g,v,y,w,b,S,N,L,U,z,K,q,H,J,Q,Y,X,et,en;W[29]!==es?",
+    ),
+    native_message=(
+        "el=n(\"E8Sp\");function ea(e){let t,",
+        "el=n(\"E8Sp\"),codexMuxNativeMessage=ea;function ea(e){let t,",
+    ),
+    fork_titles=(
+        "function({scope:e,manager:t,readLatestImageEditTurnState:n}){let r,i;if(null==e)return;",
+        "function({scope:e,manager:t,readLatestImageEditTurnState:n}){let r,i;if(null==e)return;codexMuxForkTitles(e,t);",
+    ),
+    fork_identifiers={
+        "CODEX_MUX_SERVICES": "C.appServices",
+        "codexMuxConversationTurns": "n(\"tgom\").tv",
+        "codexMuxTurnWithId": "((e,t)=>e==null?null:n(\"tgom\").tv(e).find(v=>v.turnId===t)??null)",
+        "codexMuxRememberDescription": "n(\"IBLs\").X",
+    },
+    identifier_probes=(
+        "lh=(0,N.Dv)(tI?.profileIdentity?.profileImageUrl??null)",
+        "(0,F.qf)(tM,Z.w,{defaultResetCreditsOpen:!0,",
+        "tM=(0,g.gh)(ew.u),tP=(0,g.Ul)(b.ph)",
+        "(0,l.jsx)(L.ms.Separator,{}),tA[352]=ti.length",
+        "(0,l.jsx)(L.tJ,{LeftIcon:ek.Y35,onSelect:e,children:t})",
+        "(0,l.jsx)(ea,{accentColor:s,conversationId:x,label:u,message:w,sentAtMs:b,cwd:j,hostId:A,compactActions:k,onLabelClick:m})",
+        "(0,l.jsx)(A.x.Section,{sectionKey:\"triggers\",title:t,",
+        "tgom:(function(e,t,n){n.d(t,{DI:()=>s,tv:()=>a,IO:()=>o});let r=new WeakMap;function i(e){let t=r.get(e);if(null!=t)return t;let n=e.islands.flatMap(t=>t.entries.map(t=>e.entitiesByKey[t.value]));return r.set(e,n),n}function a(e){return e?.turnHistory!=null?i(e.turnHistory):e?.turns??[]}",
+        "IBLs:(function(e,t,n){var r=n(\"kpIY\"),i=n(\"Nwp9\");let a=\"thread-descriptions-v1\",s=(0,i.m3)(a,{});n.d(t,{},{V:function(e,t){return e.get(s)[t]??null},X:function(e,t,n){let i={...(0,r.TB)(a,{}),[t]:n};(0,r.jx)(a,i),e.set(s,i)}})}",
+        "if(C.appServices?.executionPaths!=null)return(0,S.P)(C.appServices.executionPaths.readCodexHome(e))",
+        "{page:tB,profileDetails:tZ,isLoading:tQ,isError:tJ,error:t1}=tN,",
+        "htmlFor:i_&&!lH?tH:void 0",
+        "async()=>(await Promise.all([n.e(673156),n.e(753841),n.e(836862),n.e(308298),n.e(526982)]).then(()=>n(\"IVht\"))).ProfileDropdownItems",
+        "if(null!=B.automationTitle){let e,t,n;return W[36]!==B.isToolOutput?",
+        "conversationId:es,isToolOutput:B.isToolOutput,message:B.message,sentAtMs:B.sentAtMs,cwd:ep,hostId:ef,compactActions:ty}",
+        "V6y6:(function(e,t,r){var n=r(\"AApV\"),i=r(\"alUj\"),a=n.createContext(void 0);r.d(t,{},{Ht:({client:e,children:t})=>(n.useEffect(()=>(e.mount(),()=>{e.unmount()}),[e]),(0,i.jsx)(a.Provider,{value:e,children:t})),jE:e=>{let t=n.useContext(a);if(e)return e;if(!t)throw Error(\"No QueryClient set, use QueryClientProvider to set one\");return t},v4:a})})",
+        "let T=(0,o.z8)(\"RouteScope\",{key:v,parent:m.l7,retain:{max:20}})",
+        "tSEg:(function(e,t,n){var r=n(\"i4z1\"),i=n(\"TfGh\"),o=n(\"fo2r\")",
+        "n.d(t,{},{GD:T,Qm:function(e,t){return\"local-thread\"===e.routeKind",
+        "ho10(e,t,n){!function e(){if(\"u\">typeof __REACT_DEVTOOLS_GLOBAL_HOOK__&&\"function\"==typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE)try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(e)}catch(e){console.error(e)}}(),e.exports=n(\"hdAT\")}",
+        "lh=(0,N.Dv)(tI?.profileIdentity?.profileImageUrl??null),[lm,lf]=(0,w.useState)(null)",
+    ),
+    usage_status=(
+        "async function R(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(I.n0).transport&&(0,v.z4)(e,\"function\"==typeof t?t():t,(0,v.Rr)(e.get(I.y8)));let s=await g.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,y.M)(s)}catch(e){if(e instanceof _.fk&&[401,403,404].includes(e.status))return null;throw e}}",
+        "async function R(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(I.n0).transport&&(0,v.z4)(e,\"function\"==typeof t?t():t,(0,v.Rr)(e.get(I.y8)));let s=await g.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,y.M)(await codexMuxFilterUsageStatus(s))}catch(e){if(e instanceof _.fk&&[401,403,404].includes(e.status))return null;throw e}}",
+    ),
+    usage_export="a.d(t,{RateLimitResetModal:()=>el})",
+    menu_jsx="l",
+    profile_query=(
+        "let e=await h.CodexRequest.safeGet(\"/wham/profiles/me\")",
+        "let e=await codexMuxProfileData(globalThis.__codexMuxSelectedProfileAccountId??null)",
+    ),
+    fork_injection_anchor="var r=n(\"Euaq\"),i=n(\"fo2r\"),a=n(\"meUz\"),s=n(\"MB3j\"),",
+    startup=(
+        "]).then(()=>t(\"US4D\"));return e()})().then(e=>c.render(e))",
+        "]).then(()=>t(\"US4D\"));await Promise.all([t.e(673156),t.e(753841),t.e(836862),t.e(308298),t.e(526982)]).then(()=>t(\"IVht\"));return e()})().then(e=>c.render(e))",
+    ),
+    plugin_request=(
+        "async sendRequest(e,t,n,r){if(null==this.transport)throw Error(\"AppServerRequestClient is missing a message dispatcher\");",
+        "async sendRequest(e,t,n,r){if(null==this.transport)throw Error(\"AppServerRequestClient is missing a message dispatcher\");t=codexMuxScopePluginRequest(e,t);",
+    ),
+    profile_page_patches=(
+        (
+            "t.aborted||u?.(\"success\",r.is_self?\"self\":\"other\"),r}catch(e){throw t.aborted||u?.(\"failure\",null==n?\"self\":\"unknown\"),e}}",
+            "t.aborted||u?.(\"success\",r.is_self?\"self\":\"other\"),p?r:await codexMuxProfilePageData(r)}catch(e){throw t.aborted||u?.(\"failure\",null==n?\"self\":\"unknown\"),e}}",
+        ),
+        (
+            "function p(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.map(e=>({date:e.start_date,credits:e.chat_turns}))}}",
+            "function p(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.every(e=>typeof e.chat_turns===\"number\")?e.map(e=>({date:e.start_date,credits:e.chat_turns})):void 0}}",
+        ),
+    ),
+)
+
+RENDERER_BUILDS = (RENDERER_BUILD_25894, RENDERER_BUILD_26605, RENDERER_BUILD_38623)
 
 class RendererBundle:
     """One renderer file whose anchors are each replaced exactly once."""
@@ -1374,6 +1555,39 @@ class RendererBundleSet:
     def save(self) -> None:
         for bundle in self.bundles:
             bundle.save()
+
+
+def renderer_archive(resources: Path) -> Path:
+    """The archive holding webview/: its own webview.asar since build 38623,
+    app.asar before that."""
+    webview = resources / "webview.asar"
+    return webview if webview.is_file() else resources / "app.asar"
+
+
+def source_archive_hashes(resources: Path) -> tuple[str, str]:
+    """SHA-256 of app.asar and of webview.asar, or "" for a build without one."""
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+    return digest(resources / "app.asar"), digest(resources / "webview.asar")
+
+
+def drop_stale_code_caches(extracted: Path, before: dict[Path, bytes]) -> None:
+    """Owl compiles the main process from .owl-cjs-cache files listed in
+    .owl-cjs-cache.json. Drop the cache of every script the patch changed or
+    added so it runs from its patched source."""
+    manifest_path = extracted / ".owl-cjs-cache.json"
+    if not manifest_path.is_file():
+        return
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    sources = manifest.get("oneByteSourceHashes", {})
+    for path in sorted(extracted.rglob("*.js")):
+        if before.get(path) == path.read_bytes():
+            continue
+        key = path.relative_to(extracted).as_posix()
+        manifest.pop(key, None)
+        sources.pop(key, None)
+        path.with_name(path.name + ".owl-cjs-cache").unlink(missing_ok=True)
+    manifest_path.write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf-8")
 
 
 def injected_source(name: str, token: str, identifiers: dict[str, str]) -> str:
@@ -1563,23 +1777,39 @@ def relax_native_pipe_peer_authorization(extracted: Path) -> None:
     accepting same-user peers keeps the boundary a team-signed build relies
     on in practice while making those features usable without a certificate.
     """
-    authorizer_pattern = re.compile(
+    # Through 26605 one named factory returns early off macOS. 38623 shares it
+    # with the app-server host process, which inlines its own copy as a
+    # default argument; every copy must be relaxed.
+    legacy = re.compile(
         r"function (?P<name>[A-Za-z_$][\w$]*)\(\)\{"
         r'(?:if\(process\.platform!==`darwin`\)|let e;if\("darwin"!==process\.platform\))'
         r"return\(\)=>\(\{authorized:!0\}\);"
         r"let [et]=[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\.readFromPackageMetadata\(\),"
     )
-    main_path, main = desktop_bundle(extracted, authorizer_pattern, "native pipe peer authorizer")
-    matches = list(authorizer_pattern.finditer(main))
-    match = matches[0]
-    head = f"function {match.group('name')}(){{"
-    main = (
-        main[: match.start()]
-        + head
-        + "return()=>({authorized:!0});"
-        + main[match.start() + len(head) :]
+    allow = "(()=>({authorized:!0}))"
+    tail = '"browser-use"):null)??' + allow
+    current = re.compile(
+        r'\("darwin"===process\.platform\?'
+        r"(?:[A-Za-z_$][\w$]*\(|function\(e\)\{let t,[A-Za-z_$][\w$]*=[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*"
+        r"\.readFromPackageMetadata\(\)[\s\S]*?\}\()"
+        + re.escape(tail)
     )
-    main_path.write_text(main, encoding="utf-8")
+    relaxed = 0
+    for path in sorted((extracted / ".vite" / "build").glob("*.js")):
+        source = path.read_text(encoding="utf-8")
+        patched, count = current.subn(allow, source)
+        patched, legacy_count = legacy.subn(
+            lambda match: f"function {match.group('name')}(){{return()=>({{authorized:!0}});" + match[0][len(f"function {match.group('name')}(){{"):],
+            patched,
+        )
+        count += legacy_count
+        if tail in patched:
+            raise RuntimeError(f"unpatched native pipe peer authorizer in {path.name}")
+        if count:
+            relaxed += count
+            path.write_text(patched, encoding="utf-8")
+    if relaxed == 0:
+        raise RuntimeError("expected a native pipe peer authorizer, found 0")
 
 
 def patch_computer_use_runtime_pipe(main: str, pipe: Path) -> str:
@@ -1619,6 +1849,7 @@ def patch_desktop_profile(
     profile_pattern = re.compile(
         r"(?P<electron>[A-Za-z_$][\w$]*)\.app\.setPath\("
         r'(?P<quote>[`"])userData(?P=quote),(?:[A-Za-z_$][\w$]*|'
+        r"\(0,[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\)|"
         + inline_pattern + r")\(\{"
         r"appDataPath:(?P=electron)\.app\.getPath\((?P=quote)appData(?P=quote)\),"
         r"buildFlavor:[^,}]+,env:process\.env\}\)\)"
@@ -1653,7 +1884,9 @@ def patch_desktop_profile(
     managed_service_pattern = re.compile(
         r"(?P<prefix>[A-Za-z_$][\w$]*=new [A-Za-z_$][\w$]*\()"
         r"[A-Za-z_$][\w$]*\([A-Za-z_$][\w$]*\.codexHome\)"
-        r"(?P<suffix>,\{onServiceAvailable:)"
+        # 38623 adds prepareServiceApp, which our environment turns into a no-op.
+        r"(?P<suffix>,\{(?:prepareServiceApp:\(\)=>[A-Za-z_$][\w$]*\([A-Za-z_$][\w$]*\.codexHome\),)?"
+        r"onServiceAvailable:)"
     )
     main_path, main = desktop_bundle(extracted, managed_service_pattern, "managed Computer Use service")
     main, managed_service_replacements = managed_service_pattern.subn(
@@ -1760,7 +1993,7 @@ def seal_asar_integrity(app: Path, identity: str) -> None:
 
 def patch_info_plist(
     app: Path,
-    asar_path: Path,
+    archives: list[Path],
     team_identifier: str | None,
 ) -> None:
     plist_path = app / "Contents" / "Info.plist"
@@ -1787,10 +2020,11 @@ def patch_info_plist(
             "codex-subscription-router" if value == "codex" else value for value in schemes
         ]
     info["ElectronAsarIntegrity"] = {
-        "Resources/app.asar": {
+        f"Resources/{archive.name}": {
             "algorithm": "SHA256",
-            "hash": asar_header_digest(asar_path),
+            "hash": asar_header_digest(archive),
         }
+        for archive in archives
     }
     with plist_path.open("wb") as handle:
         plistlib.dump(info, handle, fmt=plistlib.FMT_BINARY, sort_keys=False)
@@ -1842,20 +2076,20 @@ def patch_app(
         source_info = plistlib.load(handle)
     source_version = str(source_info.get("CFBundleShortVersionString", "unknown"))
     source_build = str(source_info.get("CFBundleVersion", "unknown"))
-    source_asar = source / "Contents" / "Resources" / "app.asar"
-    source_asar_hash = hashlib.sha256(source_asar.read_bytes()).hexdigest()
+    source_hashes = source_archive_hashes(source / "Contents" / "Resources")
     source_spec = SUPPORTED_BUILDS.get((source_version, source_build), UNTESTED_BUILD)
-    expected_asar_hash = source_spec.asar_sha256
+    approved = source_hashes == (source_spec.asar_sha256, source_spec.webview_asar_sha256)
     print(
         f"Source ChatGPT version: {source_version} ({source_build}), "
-        f"app.asar {source_asar_hash}"
+        f"app.asar {source_hashes[0]}"
+        + (f", webview.asar {source_hashes[1]}" if source_hashes[1] else "")
     )
-    if expected_asar_hash != source_asar_hash and not allow_untested_source:
+    if not approved and not allow_untested_source:
         raise RuntimeError(
-            "the source version, build, or app.asar hash is not approved; "
+            "the source version, build, or ASAR hashes are not approved; "
             "review the upstream change or pass --allow-untested-source"
         )
-    if expected_asar_hash != source_asar_hash:
+    if not approved:
         print(
             "Warning: continuing with an untested official ChatGPT build; "
             "the patch will continue only while every expected anchor matches.",
@@ -1899,6 +2133,7 @@ def patch_app(
         original_asar = resources / "app.asar"
         print("Patching desktop profile and renderer…")
         run([str(asar), "extract", str(original_asar), str(extracted)])
+        before = {path: path.read_bytes() for path in extracted.rglob("*.js")}
         patch_asar_computer_use_identity(
             extracted, source_spec.asar_cua_identifier_replacements
         )
@@ -1907,7 +2142,17 @@ def patch_app(
         ))
         if signing_identity == "-":
             relax_native_pipe_peer_authorization(extracted)
-        patch_renderer(extracted, token)
+        original_webview = resources / "webview.asar"
+        if original_webview.is_file():
+            extracted_webview = temporary_path / "webview"
+            run([str(asar), "extract", str(original_webview), str(extracted_webview)])
+            patch_renderer(extracted_webview, token)
+            repacked_webview = temporary_path / "webview.asar"
+            run([str(asar), "pack", str(extracted_webview), str(repacked_webview)])
+            shutil.copy2(repacked_webview, original_webview)
+        else:
+            patch_renderer(extracted, token)
+        drop_stale_code_caches(extracted, before)
         sign_native_code_tree(extracted, signing_identity)
         repacked_asar = temporary_path / "app.asar"
         run(
@@ -1947,7 +2192,11 @@ def patch_app(
         shutil.copy2(proxy, bundled_codex)
         bundled_codex.chmod(0o755)
 
-        patch_info_plist(staged_app, original_asar, team_identifier)
+        patch_info_plist(
+            staged_app,
+            [archive for archive in (original_asar, original_webview) if archive.is_file()],
+            team_identifier,
+        )
         print(f"Signing independent app copy with {signing_identity}…")
         seal_asar_integrity(staged_app, signing_identity)
         sign_independent_app(

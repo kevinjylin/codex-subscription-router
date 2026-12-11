@@ -157,15 +157,49 @@ func copyProjection(sourceHome, targetHome string, streams []string) error {
 		"begin immediate;",
 	}
 	for _, table := range historyTables {
+		// Homes last opened by different Codex versions can be a history
+		// migration apart (0.177 adds thread_turns.client_turn_id), so copy
+		// the columns both sides have, by name.
+		columns, err := sharedColumns(sourceHistory, historyDatabase(targetHome), table)
+		if err != nil {
+			return err
+		}
 		for _, stream := range streams {
 			script = append(script,
 				fmt.Sprintf("delete from %s where thread_id = '%s';", table, stream),
-				fmt.Sprintf("insert into %s select * from source.%s where thread_id = '%s';", table, table, stream),
+				fmt.Sprintf("insert into %s (%s) select %s from source.%s where thread_id = '%s';", table, columns, columns, table, stream),
 			)
 		}
 	}
 	script = append(script, "commit;")
 	return runSQLite(historyDatabase(targetHome), strings.Join(script, "\n"))
+}
+
+// sharedColumns lists, in the target's order, the quoted columns of table
+// that both history databases have.
+func sharedColumns(sourceDB, targetDB, table string) (string, error) {
+	target, err := tableColumns(targetDB, table)
+	if err != nil {
+		return "", err
+	}
+	source, err := tableColumns(sourceDB, table)
+	if err != nil {
+		return "", err
+	}
+	present := make(map[string]struct{}, len(source))
+	for _, column := range source {
+		present[column] = struct{}{}
+	}
+	shared := make([]string, 0, len(target))
+	for _, column := range target {
+		if _, ok := present[column]; ok {
+			shared = append(shared, column)
+		}
+	}
+	if len(shared) == 0 {
+		return "", fmt.Errorf("history table %s has no columns in common", table)
+	}
+	return strings.Join(quoteIdentifiers(shared), ", "), nil
 }
 
 // upsertThreadRow gives the target index a row for the thread: a clone of the

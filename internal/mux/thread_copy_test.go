@@ -359,3 +359,43 @@ func TestSyncThreadCopyCarriesTheHistoryBase(t *testing.T) {
 		})
 	}
 }
+
+func TestCopyProjectionAcrossHistoryMigrations(t *testing.T) {
+	if _, err := os.Stat(sqlite3Binary); err != nil {
+		t.Skip("sqlite3 is not available")
+	}
+	// Codex 0.177 adds thread_turns.client_turn_id; homes last opened by an
+	// older Codex lack it. Moves run in both directions.
+	older := "create table thread_turns (thread_id text, turn_id text, rollout_ordinal integer);"
+	newer := "create table thread_turns (thread_id text, turn_id text, rollout_ordinal integer, client_turn_id text);"
+	tables := "create table thread_items (thread_id text, item_id text);" +
+		"create table thread_history_projection_state (thread_id text primary key, next_rollout_ordinal integer);" +
+		"create table thread_realtime_items (thread_id text, item_id text);"
+	stream := "01a04238-6090-7e01-b2c6-24c757a32b10"
+	for _, schemas := range [][2]string{{newer, older}, {older, newer}} {
+		root := t.TempDir()
+		source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+		for index, home := range []string{source, target} {
+			if err := os.MkdirAll(home, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := runSQLite(historyDatabase(home), schemas[index]+tables); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := runSQLite(historyDatabase(source), "insert into thread_turns (thread_id, turn_id, rollout_ordinal) values ('"+stream+"', 't1', 1), ('"+stream+"', 't2', 2);"+
+			"insert into thread_history_projection_state values ('"+stream+"', 2);"); err != nil {
+			t.Fatal(err)
+		}
+		if err := copyProjection(source, target, []string{stream}); err != nil {
+			t.Fatal(err)
+		}
+		turns, err := querySQLite(historyDatabase(target), "select group_concat(turn_id || ':' || rollout_ordinal) from thread_turns where thread_id = '"+stream+"';")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(turns) != "t1:1,t2:2" {
+			t.Fatalf("copied turns %q", strings.TrimSpace(turns))
+		}
+	}
+}

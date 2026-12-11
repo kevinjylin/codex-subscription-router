@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply every app.asar patch to an official ChatGPT build and check the result.
+"""Apply every ASAR patch to an official ChatGPT build and check the result.
 
     python3 scripts/verify_build.py --source ChatGPT-<build>.app
 
@@ -67,11 +67,14 @@ def main() -> int:
     app = args.source.expanduser().resolve()
     info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
     key = (info["CFBundleShortVersionString"], info["CFBundleVersion"])
-    asar_path = app / "Contents" / "Resources" / "app.asar"
-    asar_hash = hashlib.sha256(asar_path.read_bytes()).hexdigest()
+    resources = app / "Contents" / "Resources"
+    asar_path = resources / "app.asar"
+    hashes = patcher.source_archive_hashes(resources)
     spec = patcher.SUPPORTED_BUILDS.get(key, patcher.UNTESTED_BUILD)
-    approved = spec.asar_sha256 == asar_hash
-    print(f"source: {key[0]} ({key[1]}) app.asar {asar_hash}")
+    approved = hashes == (spec.asar_sha256, spec.webview_asar_sha256)
+    print(f"source: {key[0]} ({key[1]}) app.asar {hashes[0]}")
+    if hashes[1]:
+        print(f"webview.asar {hashes[1]}")
     print(f"listed in SUPPORTED_BUILDS: {'yes' if approved else 'no'}")
     framework = patcher.electron_framework(app)
     seal = patcher.asar_integrity_seal(
@@ -93,17 +96,23 @@ def main() -> int:
         extracted = Path(scratch) / "asar"
         asar = patcher.ensure_asar_tool()
         subprocess.run([str(asar), "extract", str(asar_path), str(extracted)], check=True)
-        before = digests(extracted)
+        renderer = patcher.renderer_archive(resources)
+        extracted_renderer = extracted
+        if renderer != asar_path:
+            extracted_renderer = Path(scratch) / "webview"
+            subprocess.run([str(asar), "extract", str(renderer), str(extracted_renderer)], check=True)
+        before = {**digests(extracted), **digests(extracted_renderer)}
+        sources = {path: path.read_bytes() for path in extracted.rglob("*.js")}
         patcher.patch_asar_computer_use_identity(extracted, spec.asar_cua_identifier_replacements)
         patcher.patch_desktop_profile(
             extracted, Path(scratch) / patcher.COMPUTER_USE_APP_NAME,
             chrome_bridge_enabled=(app / "Contents/Resources/plugin-signatures/openai-bundled/chrome/plugin.tar.gz").is_file(),
         )
         patcher.relax_native_pipe_peer_authorization(extracted)
-        patcher.patch_renderer(extracted, "0" * 64)
-        changed = [
-            path for path, digest in digests(extracted).items() if before.get(path) != digest
-        ]
+        patcher.patch_renderer(extracted_renderer, "0" * 64)
+        patcher.drop_stale_code_caches(extracted, sources)
+        after = {**digests(extracted), **digests(extracted_renderer)}
+        changed = [path for path, digest in after.items() if before.get(path) != digest]
         failures = [(path, error) for path in changed if (error := syntax_error(path))]
 
     print(f"patched and parsed {len(changed) - len(failures)}/{len(changed)} changed files")

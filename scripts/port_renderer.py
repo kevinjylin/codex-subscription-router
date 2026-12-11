@@ -183,7 +183,7 @@ def load_patcher():
 
 
 def renderer_bundles(app: Path, module_inventory: bool = False) -> dict[str, str] | list[dict[str, object]]:
-    asar = app / "Contents" / "Resources" / "app.asar"
+    asar = load_patcher().renderer_archive(app / "Contents" / "Resources")
     with tempfile.TemporaryDirectory() as scratch:
         subprocess.run(
             [str(PROJECT_ROOT / "node_modules" / ".bin" / "asar"), "extract", str(asar), scratch],
