@@ -1399,6 +1399,14 @@ RENDERER_BUILD_38863 = replace(
     ),
 )
 
+# A server flag can switch usage status to a push stream that writes one
+# account's snapshot straight into the cache, past codexMuxFilterUsageStatus,
+# and blocks sending while another account still has usage. Keep polling,
+# which the filter pools across accounts. Every supported build shares it.
+USAGE_PUSH_TRANSPORT = (
+    '"celcius_push"===(0,f.XM)(n,"3960854641").get("transport","polling")?"push":"polling"'
+)
+
 RENDERER_BUILDS = (RENDERER_BUILD_26605, RENDERER_BUILD_38623, RENDERER_BUILD_38863)
 
 class RendererBundle:
@@ -1551,6 +1559,7 @@ def patch_renderer(extracted: Path, token: str) -> None:
             )
     renderer.replace(*build.plugin_request, "the native app-server request bridge")
     renderer.replace(*build.usage_status, "the native rate-limit status fetch")
+    renderer.replace(USAGE_PUSH_TRANSPORT, '"polling"', "the native usage transport choice")
     renderer.replace(*build.profile_query, "the native profile stats request")
     renderer.replace(*build.reset_query, "the native reset-credit query")
     renderer.inject(

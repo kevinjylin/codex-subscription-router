@@ -16,6 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
 
 ### Fixed
 
+- Keep sending when one account runs out: a server flag can switch usage
+  status to a push stream that bypasses the router's pooled usage filter, so
+  the composer showed "You're out of Codex and Work usage" and blocked Send
+  while another subscription had usage left. Usage status now always polls.
 - Move chats whose rollout Codex sealed as `.jsonl.zst`: the history check
   now measures the decompressed records instead of failing on the indexed
   plain path, and a move drops the destination's stale sealed copy once the
