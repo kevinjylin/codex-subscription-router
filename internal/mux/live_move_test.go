@@ -216,7 +216,7 @@ func (b *lockedBuffer) await(t *testing.T, match func(map[string]any) bool, time
 }
 
 func projectionCoversRolloutFile(home, threadID, rollout string) (bool, error) {
-	info, err := os.Stat(rollout)
+	size, err := rolloutSize(rollout)
 	if err != nil {
 		return false, err
 	}
@@ -227,7 +227,7 @@ func projectionCoversRolloutFile(home, threadID, rollout string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return strings.TrimSpace(offset) == itoa(int(info.Size())), nil
+	return strings.TrimSpace(offset) == itoa(int(size)), nil
 }
 
 // projectedTurns counts a chat's turns across every projection stream: the

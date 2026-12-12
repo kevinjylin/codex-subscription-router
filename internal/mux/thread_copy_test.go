@@ -126,6 +126,21 @@ func TestProjectionCoversRolloutComparesOffsetToFileSize(t *testing.T) {
 	if covered, err := projectionCoversRollout(home, threadID); err != nil || !covered {
 		t.Fatalf("expected a caught-up projection, got covered=%v err=%v", covered, err)
 	}
+	// Codex seals a cold rollout as `.jsonl.zst` and keeps indexing the plain
+	// name; the projection still counts decompressed bytes.
+	encoder, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rollout+".zst", encoder.EncodeAll([]byte("{}\n{}\n"), nil), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(rollout); err != nil {
+		t.Fatal(err)
+	}
+	if covered, err := projectionCoversRollout(home, threadID); err != nil || !covered {
+		t.Fatalf("expected a caught-up sealed rollout, got covered=%v err=%v", covered, err)
+	}
 }
 
 func TestSyncThreadCopyBringsForkedFromThreadAlong(t *testing.T) {
@@ -397,5 +412,49 @@ func TestCopyProjectionAcrossHistoryMigrations(t *testing.T) {
 		if strings.TrimSpace(turns) != "t1:1,t2:2" {
 			t.Fatalf("copied turns %q", strings.TrimSpace(turns))
 		}
+	}
+}
+
+func TestRetireSealedCopyOnlyDropsRecordsTheSourceHolds(t *testing.T) {
+	encoder, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, sealed string
+		sourceSealed bool
+		wantKept     bool
+	}{
+		{"prefix", "{}\n", false, false},
+		{"diverged", "{\"x\":1}\n", false, true},
+		{"source still sealed", "{}\n", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			source := filepath.Join(root, "source", "rollout.jsonl")
+			target := filepath.Join(root, "target", "rollout.jsonl")
+			files := map[string][]byte{
+				source:          []byte("{}\n{}\n"),
+				target:          []byte("{}\n{}\n"),
+				target + ".zst": encoder.EncodeAll([]byte(tc.sealed), nil),
+			}
+			if tc.sourceSealed {
+				files[source+".zst"] = files[target+".zst"]
+			}
+			for path, body := range files {
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, body, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := retireSealedCopy(source, target); err != nil {
+				t.Fatal(err)
+			}
+			if fileExists(target+".zst") != tc.wantKept {
+				t.Fatalf("sealed copy kept=%v, want %v", !tc.wantKept, tc.wantKept)
+			}
+		})
 	}
 }

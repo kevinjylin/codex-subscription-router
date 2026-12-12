@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-11
+
+### Added
+
+- Support official ChatGPT build `38863` (`26.1209.22210`), with Codex CLI
+  `0.177.1`. Its renderer differs from `38623` only in one renamed local of
+  the user-message dispatch, and its Chrome bridge is `38623`'s re-signed.
+  Builds `26605` and `38623` remain supported; `25894` is retired.
+
+### Fixed
+
+- Move chats whose rollout Codex sealed as `.jsonl.zst`: the history check
+  now measures the decompressed records instead of failing on the indexed
+  plain path, and a move drops the destination's stale sealed copy once the
+  incoming rollout holds all of its records.
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
@@ -685,7 +701,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning:
 - Loopback-only, token-authenticated diagnostic UI states.
 - Source-only CI, draft release automation, security documentation, and smoke tests.
 
-[Unreleased]: https://github.com/braindead-dev/codex-subscription-router/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/braindead-dev/codex-subscription-router/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.32.0
 [0.31.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.31.0
 [0.30.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.30.0
 [0.29.0]: https://github.com/braindead-dev/codex-subscription-router/releases/tag/v0.29.0

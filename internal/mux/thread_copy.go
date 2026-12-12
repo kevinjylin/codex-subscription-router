@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -88,9 +89,14 @@ func copyThread(sourceHome, targetHome, threadID string, copied map[string]struc
 	}
 	var streams []string
 	for _, rollout := range threadRollouts(sourceHome, threadID) {
-		_, created, err := shareRolloutIntoHome(rollout, targetHome, ancestor)
+		shared, created, err := shareRolloutIntoHome(rollout, targetHome, ancestor)
 		if err != nil {
 			return err
+		}
+		if !ancestor {
+			if err := retireSealedCopy(rollout, shared); err != nil {
+				return err
+			}
 		}
 		if !ancestor || created {
 			streams = append(streams, projectionStream(rollout, threadID))
@@ -351,7 +357,7 @@ func projectionCoversRollout(home, threadID string) (bool, error) {
 		return false, err
 	}
 	rollout := strings.TrimSpace(row)
-	info, err := os.Stat(rollout)
+	size, err := rolloutSize(rollout)
 	if err != nil {
 		return false, fmt.Errorf("stat rollout: %w", err)
 	}
@@ -365,7 +371,52 @@ func projectionCoversRollout(home, threadID string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return strings.TrimSpace(offset) == fmt.Sprint(info.Size()), nil
+	return strings.TrimSpace(offset) == fmt.Sprint(size), nil
+}
+
+// retireSealedCopy removes the destination's `.jsonl.zst` once the moving
+// chat's plain rollout holds all of its records. Codex unseals a rollout on
+// resume and drops the sealed file, but only in the home that resumed it; a
+// stale sealed copy beside the plain file would project the chat twice.
+func retireSealedCopy(source, target string) error {
+	sealed := target + ".zst"
+	if !strings.HasSuffix(target, ".jsonl") || fileExists(source+".zst") || !fileExists(sealed) {
+		return nil
+	}
+	if !rolloutPrefixMatches(sealed, source) {
+		return nil
+	}
+	if err := os.Remove(sealed); err != nil {
+		return fmt.Errorf("retire sealed rollout: %w", err)
+	}
+	return nil
+}
+
+// rolloutSize is the record length the projection counts: the file itself,
+// or the decompressed records once Codex seals it as `.jsonl.zst` while its
+// row still names the plain path.
+func rolloutSize(rollout string) (int64, error) {
+	if !fileExists(rollout) && fileExists(rollout+".zst") {
+		rollout += ".zst"
+	}
+	if !strings.HasSuffix(rollout, ".zst") {
+		info, err := os.Stat(rollout)
+		if err != nil {
+			return 0, err
+		}
+		return info.Size(), nil
+	}
+	file, err := os.Open(rollout)
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	reader, closeReader, err := rolloutReader(file)
+	if err != nil {
+		return 0, err
+	}
+	defer closeReader()
+	return io.Copy(io.Discard, reader)
 }
 
 func historyDatabase(home string) string {

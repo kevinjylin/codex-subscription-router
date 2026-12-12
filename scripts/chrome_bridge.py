@@ -144,7 +144,8 @@ class BridgeLayout:
 
 # Builds through 26.1106.51428 re-sign the same arm64 bridge: every byte before
 # the signature at 0xFC690 matches 13536 (SHA-256 c945c8f297835293c7d9a67769ef
-# b0ecf24af665e0020505157b30e6794e94e6). 26.1209.21633 rebuilt it.
+# b0ecf24af665e0020505157b30e6794e94e6). 26.1209.21633 rebuilt it; 26.1209.22210
+# re-signs that binary unchanged before its signature at 0xDE1A0.
 LAYOUT_26605 = BridgeLayout(0xAFD00, 0x85560, (0x2A104, 0x2A16C))
 LAYOUT_38623 = BridgeLayout(0x96600, 0x712E4, (0x23E90, 0x23EF4))
 # Refuse any other binary.
@@ -152,9 +153,9 @@ HOST_LAYOUTS = {
     "cc43d9b512e43965eb70e8cdcf304b48b4c413516e9fc176c3e3f8de22bf827c": LAYOUT_26605,  # 26.1007.71326
     "39a8f8d2885c416479b7eab3b7ca2e2a9c1b7d39945b456bb3da18977949aa21": LAYOUT_26605,  # 26.1013.31256
     "2296f0eb19652d45cebe67cf26e454eef52031a40b9ed2d21184c761f67f05cd": LAYOUT_26605,  # 26.1013.40934
-    "efccf7f85e6eeac4b834a6c15fa326e27ba74b33b2ea51e0da0fc400ac494f2d": LAYOUT_26605,  # 26.1103.60933
     "938f0238ba1c05d87d6def4551f548bef457112edc72908a567dca76b0e90cc1": LAYOUT_26605,  # 26.1106.51428
     "7e00fd01cdcae63acc03434e27c4091a06074d37bba39fe5889eb0d7c797dedf": LAYOUT_38623,  # 26.1209.21633
+    "e033241bf9ff8ce761af2b019a13b821a5be1e7ce32f338702e14d8f8cc0787a": LAYOUT_38623,  # 26.1209.22210
 }
 BRIDGE_RELATIVE = Path("Contents/Resources/router-chrome-bridge/ChatGPT for Chrome")
 _SHIM = bytes.fromhex(

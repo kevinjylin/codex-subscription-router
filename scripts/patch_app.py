@@ -78,9 +78,6 @@ class SourceBuild:
 
 # Newest three official builds, keyed by (version, build).
 SUPPORTED_BUILDS = {
-    ('26.1103.60933', '25894'): SourceBuild(
-        'a77588b2dcfa9b394d722dd8c2c8b13d3a09bacd49c839cc715245742dba6048'
-    ),
     ('26.1106.51428', '26605'): SourceBuild(
         '3695c17edcab8d66c1e5f2faa03e07826a59a39bf78b369ec87854547d4843c1'
     ),
@@ -88,6 +85,11 @@ SUPPORTED_BUILDS = {
         '4bfbdebd4cddf923266f7458d8b48eb450b59331fd6d5bc1d78dac10cc807a82',
         webview_asar_sha256='38b0c25945cf61fbb6e51ba38a70c657ce45889cba1fe9d023a52f0c48cab147',
         # Adds the authorization plugin's `.remote` service and /tmp prefix.
+        cua_identifier_replacements=52,
+    ),
+    ('26.1209.22210', '38863'): SourceBuild(
+        'd9cce2f25be340d2b94b706269325e7d1ac7e7efa5fac8d16386a3514739081d',
+        webview_asar_sha256='7d65c5d3d189393254df673d14af62e6b25a3220845e8f8ca89108408ccaacd1',
         cua_identifier_replacements=52,
     ),
 }
@@ -1102,152 +1104,9 @@ class RendererBuild:
     profile_page_patches: tuple[tuple[str, str], ...] = ()
 
 
-RENDERER_BUILD_25894 = RendererBuild(
-    marker="(0,o.jsx)(tJ,{accountIcon:m,accountSwitcher:e2,additionalItems:i,displayName:x,showWorkspaceSettings:w,identityItems:_,isOverlayOpen:tv,onCloseMenu:tx,onCopyUserId:y,onLogOut:v,onOpenChatGptAnalytics:a,onOpenPersonalization:s,onOpenProfile:b,onOpenSettings:ot,onOpenWorkspaceSettings:l,profileTrailing:r,personalPlanLabel:C,onTogglePet:c,petShortcut:nj,settingsShortcut:nI,usageItems:I,workspaceInviteItem:ol})",
-    data_anchor="class F{hostId;dispatchMessage;useHostRequestScheduler;getThreadAccess;getRequestRejection;requestClientId=(0,A.A)();appServerVersion=null;",
-    menu_identifiers={
-        "e7": "o",
-        "kXc": "w",
-        "Lo": "C.gh",
-        "Q": "eg.u",
-        "BW": "R.qf",
-        "QLs": "$.w",
-        "_H": "D.tJ",
-        "CH": "D.ms",
-        "jLa": "S.Dv",
-        "lt": "n(\"irkb\").jE",
-        "Rv": "n(\"Oj9r\").GD",
-        "RD": "n(\"v7qY\")",
-    },
-    menu_anchor="function t2(e){var t;let n,a,s,h,Z,et,en,ew,ey,eL,eO,eP,eU,eD,eH,eG,eZ,eR,eB,eV,ez,eW,eJ,eq,eQ,e$,eX,eK,e1,e0,e2,e3,e6,e5,e4,e9,e8,e7,te,tt,tn,to,ti,ta,ts,tl,tr,tc,td,tu,tp=(0,i.c)(324),",
-    settings_slot=(
-        "function aH(){let e,t,a,s,i=(0,r.c)(7),o=(0,g.Ul)(S.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(aZ,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(aY,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(eV.s,{slug:\"general-settings\"}),i[3]=t):t=i[3],i[4]===Symbol.for(\"react.memo_cache_sentinel\")?(a=(0,n.jsx)(j.m,{name:\"toys\",children:(0,n.jsx)(t$,{})}),i[4]=a):a=i[4],i[5]!==e?(s=(0,n.jsxs)(eB.P,{title:t,children:[e,a]}),i[5]=e,i[6]=s):s=i[6],s}",
-        "function aH(){let e,t,a,s,i=(0,r.c)(7),o=(0,g.Ul)(S.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(aZ,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(aY,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,n.jsx)(eV.s,{slug:\"general-settings\"}),i[3]=t):t=i[3],i[4]===Symbol.for(\"react.memo_cache_sentinel\")?(a=(0,n.jsx)(j.m,{name:\"toys\",children:(0,n.jsx)(t$,{})}),i[4]=a):a=i[4],i[5]!==e?(s=(0,n.jsxs)(eB.P,{title:t,children:[e,(0,n.jsx)(globalThis.CodexMuxSettings,{Group:P.X,Stack:B.t,Row:D.ic,Button:$.$,Switch:L.l}),a]}),i[5]=e,i[6]=s):s=i[6],s}",
-    ),
-    settings_probes=(
-        "function U(){let e,t,a,s,i=(0,r.c)(9),o=(0,g.gh)(N.u),l=(0,b.A)(),c=(0,F.iK)(f.Szl.showEducationalTips);return i[0]===Symbol.for(\"react.memo_cache_sentinel\")?(e=(0,n.jsx)(x.A,{...W.showEducationalTips}),i[0]=e):e=i[0],i[1]!==o?(t=e=>{(0,F.gc)(o,f.Szl.showEducationalTips,e)},i[1]=o,i[2]=t):t=i[2],i[3]!==l?(a=l.formatMessage(W.showEducationalTips),i[3]=l,i[4]=a):a=i[4],i[5]!==c||i[6]!==t||i[7]!==a?(s=(0,n.jsx)(D.ic,{label:e,control:(0,n.jsx)(L.l,{checked:c,onChange:t,ariaLabel:a})}),i[5]=c,i[6]=t,i[7]=a,i[8]=s):s=i[8],s}",
-        "(0,n.jsxs)(P.X,{id:\"notifications\",children:[k,(0,n.jsx)(P.X.Content,{children:(0,n.jsx)(B.t,{children:(0,n.jsx)(t0.I,{})})})]})",
-        "(0,n.jsx)($.$,{color:\"ghost\",disabled:w,size:\"toolbar\",type:\"button\",onClick:d,children:u})",
-    ),
-    plugin_request_checks=(
-        "listMcpServers(e,t){return function(e,t,n,r,i){",
-        "u=e.sendRequest(\"mcpServerStatus/list\",n,a)",
-    ),
-    reset_query=(
-        "function $(){let e,t=(0,r.c)(1);return(0,E.As)(),(0,p.Ul)(null),t[0]===Symbol.for(\"react.memo_cache_sentinel\")?(e={queryKey:[\"rate-limit-reset-credits\"],queryFn:K,select:Y,refetchInterval:w.D.ONE_MINUTE,staleTime:w.D.FIVE_SECONDS},t[0]=e):e=t[0],(0,i.I)(e)}",
-        "function $(){(0,E.As)(),(0,p.Ul)(null);let e=window.__codexMuxResetAccountId;return(0,i.I)({queryKey:[\"rate-limit-reset-credits\",e??\"primary\"],queryFn:e?()=>codexMuxRateLimitResets(e):K,select:Y,refetchInterval:w.D.ONE_MINUTE,staleTime:w.D.FIVE_SECONDS})}",
-    ),
-    reset_mutation=(
-        "function V(){let e,t=(0,r.c)(3),n=(0,s.jE)(),i=(0,T.B)();return t[0]!==i||t[1]!==n?(e={mutationFn:z,onSuccess:(e,t)=>{let{creditId:r}=t,a=e.code;if(\"reset\"===a||\"already_redeemed\"===a){let t=\"reset\"===e.code?e.credit?.id??r:r;n.setQueryData([\"rate-limit-reset-credits\"],e=>(function(e,t,n){if(null==e)return e;if(null==n)return\"reset\"===t?{...e,available_count:Math.max(e.available_count-1,0)}:e;let r=e.credits.find(e=>e.id===n);return null==r?e:{...e,available_count:\"available\"===r.status?Math.max(e.available_count-1,0):e.available_count,credits:e.credits.filter(e=>e.id!==n)}})(e,a,t))}Promise.all([i([\"rate-limit-status\"]),i([\"rate-limit-reset-credits\"])])}},t[0]=i,t[1]=n,t[2]=e):e=t[2],(0,o.n)(e)}",
-        "function V(){let e,t=(0,r.c)(3),n=(0,s.jE)(),i=(0,T.B)();return t[0]!==i||t[1]!==n?(e={mutationFn:async codexMuxInput=>{const codexMuxId=window.__codexMuxResetAccountId;const codexMuxResult=await(codexMuxId?codexMuxConsumeRateLimitReset(codexMuxId,codexMuxInput):z(codexMuxInput));return{...codexMuxResult,codexMuxAccountId:codexMuxId??\"primary\"}},onSuccess:(e,t)=>{const codexMuxId=e.codexMuxAccountId;let{creditId:r}=t,a=e.code;if(\"reset\"===a||\"already_redeemed\"===a){let t=\"reset\"===e.code?e.credit?.id??r:r;n.setQueryData([\"rate-limit-reset-credits\",codexMuxId],e=>(function(e,t,n){if(null==e)return e;if(null==n)return\"reset\"===t?{...e,available_count:Math.max(e.available_count-1,0)}:e;let r=e.credits.find(e=>e.id===n);return null==r?e:{...e,available_count:\"available\"===r.status?Math.max(e.available_count-1,0):e.available_count,credits:e.credits.filter(e=>e.id!==n)}})(e,a,t))}Promise.all([i([\"rate-limit-status\"]),i([\"rate-limit-reset-credits\",codexMuxId])])}},t[0]=i,t[1]=n,t[2]=e):e=t[2],(0,o.n)(e)}",
-    ),
-    usage_modal="function et(e){let t,a,r,l,d=(0,s.c)(28),{defaultResetCreditsOpen:o,",
-    usage_windows="let L=r;if(null!=R){let e;return d[7]!==j",
-    usage_header=(
-        "S[41]===Symbol.for(\"react.memo_cache_sentinel\")?(b=(0,i.jsx)(O.OO,{children:(0,i.jsx)(O.c7,{title:(0,i.jsx)(N.L3,{asChild:!0,children:(0,i.jsx)(\"h2\",{className:\"m-0\",children:(0,i.jsx)(o.A,{id:\"codex.rateLimitResetPromptModal.usageTrackingHeading\",defaultMessage:\"Usage\",description:\"Heading for the Codex usage limit modal\"})})})})}),S[41]=b):b=S[41]",
-        "b=(0,i.jsxs)(O.OO,{children:[(0,i.jsx)(O.c7,{title:(0,i.jsx)(N.L3,{asChild:!0,children:(0,i.jsx)(\"h2\",{className:\"m-0\",children:(0,i.jsx)(o.A,{id:\"codex.rateLimitResetPromptModal.usageTrackingHeading\",defaultMessage:\"Usage\",description:\"Heading for the Codex usage limit modal\"})})})}),window.__codexMuxResetAccountSelector??null]})",
-    ),
-    profile_avatar=(
-        "avatar:(0,l.jsxs)(\"div\",{className:\"relative z-10\",children:[(0,l.jsxs)(\"div\",{\"aria-disabled\":iE,\"data-profile-sticker-photo\":!0,\"data-sticker-ui\":tS&&tw?\"\":void 0,onPointerEnter:e=>t9(!iE&&\"touch\"!==e.pointerType),onPointerLeave:()=>t9(!1),onPointerCancel:()=>t9(!1),className:(0,d.A)(\"group relative flex rounded-full outline-none\",",
-        "avatar:(0,l.jsxs)(\"div\",{className:\"relative z-10\",children:[e9?.is_self?(globalThis.CodexMuxProfileAvatarStack?.({onSelect:()=>eO.refetch()})??null):null,(0,l.jsxs)(\"div\",{\"aria-disabled\":iE,\"data-profile-sticker-photo\":!0,\"data-sticker-ui\":tS&&tw?\"\":void 0,onPointerEnter:e=>t9(!iE&&\"touch\"!==e.pointerType),onPointerLeave:()=>t9(!1),onPointerCancel:()=>t9(!1),className:(0,d.A)(e9?.is_self&&globalThis.CodexMuxProfileAvatarStack?\"hidden\":\"group relative flex rounded-full outline-none\",",
-    ),
-    profile_name=(
-        "displayName:(0,l.jsx)(\"span\",{className:\"block\",\"data-profile-sticker-exclusion\":!0,children:i0})",
-        "displayName:(0,l.jsx)(\"span\",{className:\"block\",\"data-profile-sticker-exclusion\":!0,children:e9?.codexMuxIdentity&&!tS?(globalThis.__codexMuxSelectedProfileAccountId?e9.codexMuxIdentity.display_name??null:null):i0})",
-    ),
-    profile_identity=(
-        ",username:i9}),lh=e0&&",
-        ",username:e9?.codexMuxIdentity&&!tS?(globalThis.__codexMuxSelectedProfileAccountId&&e9.codexMuxIdentity.username?`@${e9.codexMuxIdentity.username}`:null):i9}),lh=e0&&",
-    ),
-    plugin_scope=(
-        "(w=(0,a.jsx)(er.P,{title:x,subtitle:b,action:M,children:z})",
-        "(w=(0,a.jsx)(er.P,{title:x,subtitle:b,action:M,children:[globalThis.CodexMuxPluginScope?.()??null,z]})",
-    ),
-    thread_identifiers={
-        "K": "D.x",
-    },
-    thread_anchor="function lN(e){let t,n=(0,a.c)(4),{onOpenPullRequestSidePanel:o,onForceShow:i,registerEnvironmentActionCommands:c}=e,",
-    thread_sections=(
-        "(x=(0,r.jsxs)(r.Fragment,{children:[c,d,u,m,h,p,g,v]}),P[29]=h",
-        "(x=(0,r.jsxs)(r.Fragment,{children:[c,d,u,m,h,p,(0,r.jsx)(CodexMuxThreadSubscription,{}),g,v]}),P[29]=h",
-    ),
-    composer_actions=(
-        "(0,o.jsxs)(k.r.FooterActions,{ref:er,spacing:\"none\",children:[$,null!=ee?(0,o.jsx)(\"div\",{className:\"ms-2 flex items-center\",children:ee}):null]})",
-    ),
-    session_message=(
-        "case\"user-message\":{let e,s,c,u,h,g,x,v,y,k,M,R,E,D,F,O,U,H,V,Q,K;B[30]!==es?",
-        "case\"user-message\":{{let codexMuxCard=globalThis.codexMuxSessionMessage(Z,{conversationId:es,cwd:eh,hostId:ef,compactActions:tx},codexMuxNativeMessage);if(codexMuxCard)return codexMuxCard;}let e,s,c,u,h,g,x,v,y,k,M,R,E,D,F,O,U,H,V,Q,K;B[30]!==es?",
-    ),
-    # The turn renderer shadows J twice (a prop, then a block `let J`), so the card gets a module alias.
-    native_message=(
-        "K=n(\"on57\");function J(e){let t,",
-        "K=n(\"on57\"),codexMuxNativeMessage=J;function J(e){let t,",
-    ),
-    fork_titles=(
-        "function({scope:e,dispatchMessageFromView:t,manager:n,readLatestImageEditTurnState:i}){let s,o;if(null==e)return;",
-        "function({scope:e,dispatchMessageFromView:t,manager:n,readLatestImageEditTurnState:i}){let s,o;if(null==e)return;codexMuxForkTitles(e,n);",
-    ),
-    fork_identifiers={
-        "CODEX_MUX_SERVICES": "A.appServices",
-        "codexMuxConversationTurns": "n(\"tgom\").tv",
-        "codexMuxTurnWithId": "((e,t)=>e==null?null:n(\"tgom\").tv(e).find(v=>v.turnId===t)??null)",
-        "codexMuxRememberDescription": "n(\"IBLs\").X",
-    },
-    identifier_probes=(
-        "n3=(0,S.Dv)(tm?.profileIdentity?.profileImageUrl??null)",
-        "(0,R.qf)(t_,$.w,{defaultResetCreditsOpen:!0,",
-        "t_=(0,C.gh)(eg.u),ty=(0,C.Ul)(I.ph)",
-        "(0,o.jsx)(D.ms.Separator,{}),tp[280]=e6.length",
-        "(0,o.jsx)(D.tJ,{leftIconAsset:c.$,disabled:!0,children:(0,o.jsx)(y.A,{id:\"codex.profileDropdown.apiKeyAuth\"",
-        "(0,a.jsx)(J,{accentColor:l,conversationId:x,label:u,message:b,sentAtMs:w,cwd:j,hostId:C,compactActions:I,onLabelClick:p})",
-        "(0,r.jsx)(D.x.Section,{sectionKey:\"triggers\",title:t,",
-        "tgom(e,t,n){n.d(t,{DI:()=>s,tv:()=>a,IO:()=>o});let r=new WeakMap;function i(e){let t=r.get(e);if(null!=t)return t;let n=e.islands.flatMap(t=>t.entries.map(t=>e.entitiesByKey[t.value]));return r.set(e,n),n}function a(e){return e.turnHistory?.kind===\"canonical\"?i(e.turnHistory.history):e.turns}function s(e){var t;if(null==e||!a(e).every(e=>null!=e&&e.itemsPagination?.hasLoadedOldest!==!1))return null;if(e.turnHistory?.kind===\"canonical\"){let{history:t}=e.turnHistory;if(t.isComplete&&1===t.islands.length)return i(t)}return\"resumed\"===(t=e).resumeState&&(t.turnHistory?.kind===\"canonical\"?t.turnsPagination?.hasLoadedOldest===!0:t.turnsPagination?.hasLoadedOldest??!0)?e.turns:null}function o(e){return\"needs_resume\"!==e.resumeState||e.turnHistory?.kind===\"canonical\"?null:e.turns}}",
-        "IBLs(e,t,n){var r=n(\"kpIY\"),i=n(\"Nwp9\");let a=\"thread-descriptions-v1\",s=(0,i.m3)(a,{});n.d(t,{},{V:function(e,t){return e.get(s)[t]??null},X:function(e,t,n){let i={...(0,r.TB)(a,{}),[t]:n};(0,r.jx)(a,i),e.set(s,i)}})}",
-        "if(A.appServices?.executionPaths!=null)return(0,S.P)(A.appServices.executionPaths.readCodexHome(e))",
-        "{page:e9,profileDetails:te,isLoading:tt,isError:tr,error:ta}=eO;",
-        "async()=>(await Promise.all([n.e(543449),n.e(904485),n.e(851321),n.e(18538)]).then(n.bind(n,\"ox6k\"))).ProfileDropdownItems",
-        "if(null!=Z.automationTitle){let e,t;return B[33]===Symbol.for(\"react.memo_cache_sentinel\")?(e=(0,a.jsx)(N.m,{speaker:\"user\"}),B[33]=e):e=B[33],B[34]!==tx||B[35]!==es||B[36]!==eh||B[37]!==ef||B[38]!==Z.message||B[39]!==Z.sentAtMs?(t=(0,a.jsxs)(a.Fragment,{children:[e,(0,a.jsx)(eJ,{conversationId:es,message:Z.message,sentAtMs:Z.sentAtMs,cwd:eh,hostId:ef,compactActions:tx})",
-        "irkb(e,t,r){var n=r(\"zd8w\"),i=r(\"ABep\"),o=n.createContext(void 0);r.d(t,{},{Ht:({client:e,children:t})=>(n.useEffect(()=>(e.mount(),()=>{e.unmount()}),[e]),(0,i.jsx)(o.Provider,{value:e,children:t})),jE:e=>{let t=n.useContext(o);if(e)return e;if(!t)throw Error(\"No QueryClient set, use QueryClientProvider to set one\");return t},v4:o})}",
-        "let y=(0,i.z8)(\"RouteScope\",{key:T,parent:g.l7,retain:{max:20}})",
-        "v7qY(e,n,t){!function e(){if(\"u\">typeof __REACT_DEVTOOLS_GLOBAL_HOOK__&&\"function\"==typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE)try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(e)}catch(e){console.error(e)}}(),e.exports=t(\"Ji1y\")}",
-        "n.createPortal=function(e,n){var t=2<arguments.length&&void 0!==arguments[2]?arguments[2]:null;if(!n||1!==n.nodeType&&9!==n.nodeType&&11!==n.nodeType)throw Error(l(299));return function(e,n,t){var r=3<arguments.length&&void 0!==arguments[3]?arguments[3]:null;return{$$typeof:i,key:null==r?null:\"\"+r,children:e,containerInfo:n,implementation:t}}(e,n,null,t)},n.flushSync=",
-        "n3=(0,S.Dv)(tm?.profileIdentity?.profileImageUrl??null),[n6,n5]=(0,w.useState)(null)",
-    ),
-    usage_status=(
-        "async function w(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(v.n0).transport&&(0,_.z4)(e,\"function\"==typeof t?t():t,(0,_.Rr)(e.get(v.y8)));let s=await f.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,g.M)(s)}catch(e){if(e instanceof m.fk&&[401,403,404].includes(e.status))return null;throw e}}",
-        "async function w(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(v.n0).transport&&(0,_.z4)(e,\"function\"==typeof t?t():t,(0,_.Rr)(e.get(v.y8)));let s=await f.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,g.M)(await codexMuxFilterUsageStatus(s))}catch(e){if(e instanceof m.fk&&[401,403,404].includes(e.status))return null;throw e}}",
-    ),
-    usage_export="a.d(t,{RateLimitResetModal:()=>es})",
-    menu_jsx="o",
-    profile_query=(
-        "let e=await h.CodexRequest.safeGet(\"/wham/profiles/me\")",
-        "let e=await codexMuxProfileData(globalThis.__codexMuxSelectedProfileAccountId??null)",
-    ),
-    fork_injection_anchor="var r=n(\"V7mA\"),i=n(\"zTeN\"),a=n(\"DBCl\"),s=n(\"hms3\"),",
-    startup=(
-        "]).then(o.bind(o,\"bREQ\"));return e()})().then(e=>c.render(e))",
-        "]).then(o.bind(o,\"bREQ\"));await Promise.all([o.e(543449),o.e(904485),o.e(851321),o.e(18538)]).then(o.bind(o,\"ox6k\"));return e()})().then(e=>c.render(e))",
-    ),
-    plugin_request=(
-        "async sendRequest(e,t,n){if(null==this.dispatchMessage)throw Error(\"AppServerRequestClient is missing a message dispatcher\");return\"config/read\"===e?",
-        "async sendRequest(e,t,n){if(null==this.dispatchMessage)throw Error(\"AppServerRequestClient is missing a message dispatcher\");t=codexMuxScopePluginRequest(e,t);return\"config/read\"===e?",
-    ),
-    profile_page_patches=(
-        (
-            "let r=await (null==n?s.Request.safeGet(\"/profiles/me/page\",{...d&&{parameters:{query:{include_search_visibility:!0}}},signal:t,additionalHeaders:{\"ChatGPT-Account-ID\":e}}):s.Request.safeGet(\"/profiles/{username}/page\",{parameters:{path:{username:n},query:{personal:a,...d&&{include_search_visibility:!0},workspace_slug:a?void 0:u}},signal:t,expectedErrorStatuses:[403,404],additionalHeaders:{\"ChatGPT-Account-ID\":e}}));return t.aborted||l?.(\"success\",r.is_self?\"self\":\"other\"),r",
-            "let r=await (null==n?s.Request.safeGet(\"/profiles/me/page\",{...d&&{parameters:{query:{include_search_visibility:!0}}},signal:t,additionalHeaders:{\"ChatGPT-Account-ID\":e}}):s.Request.safeGet(\"/profiles/{username}/page\",{parameters:{path:{username:n},query:{personal:a,...d&&{include_search_visibility:!0},workspace_slug:a?void 0:u}},signal:t,expectedErrorStatuses:[403,404],additionalHeaders:{\"ChatGPT-Account-ID\":e}}));return t.aborted||l?.(\"success\",r.is_self?\"self\":\"other\"),await codexMuxProfilePageData(r)",
-        ),
-        (
-            "function d(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.map(e=>({date:e.start_date,credits:e.chat_turns}))}}",
-            "function d(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.every(e=>typeof e.chat_turns===\"number\")?e.map(e=>({date:e.start_date,credits:e.chat_turns})):void 0}}",
-        ),
-    ),
-)
-
-RENDERER_BUILD_26605 = replace(
-    RENDERER_BUILD_25894,
+RENDERER_BUILD_26605 = RendererBuild(
     marker="(0,o.jsx)(tX,{accountIcon:m,accountSwitcher:te,additionalItems:i,displayName:x,showWorkspaceSettings:_,identityItems:y,isOverlayOpen:tM,onCloseMenu:tj,onCopyUserId:w,logoutItem:b,onOpenChatGptAnalytics:a,onOpenPersonalization:l,onOpenProfile:v,onOpenSettings:od,onOpenWorkspaceSettings:s,profileTrailing:r,personalPlanLabel:C,onTogglePet:c,petShortcut:nE,settingsShortcut:nP,usageItems:A,workspaceInviteItem:o_})",
-    menu_anchor="function t7(e){var t;let n,a,l,h,b,B,ei,ea,eb,eA,eE,eD,eR,eZ,eG,eF,eB,eV,ez,eJ,eY,eq,eQ,eK,eX,e1,e0,e3,e6,e4,e5,e9,e8,e7,te,tt,tn,to,ti,ta,tl,ts,tr,tc,td,tu,tp,th,tm,tf,tg,tC,tx,t_,ty=(0,i.c)(346),",
+    data_anchor="class F{hostId;dispatchMessage;useHostRequestScheduler;getThreadAccess;getRequestRejection;requestClientId=(0,A.A)();appServerVersion=null;",
     menu_identifiers={
         "e7": "o",
         "kXc": "w",
@@ -1262,6 +1121,7 @@ RENDERER_BUILD_26605 = replace(
         "Rv": "n(\"Oj9r\").GD",
         "RD": "n(\"v7qY\")",
     },
+    menu_anchor="function t7(e){var t;let n,a,l,h,b,B,ei,ea,eb,eA,eE,eD,eR,eZ,eG,eF,eB,eV,ez,eJ,eY,eq,eQ,eK,eX,e1,e0,e3,e6,e4,e5,e9,e8,e7,te,tt,tn,to,ti,ta,tl,ts,tr,tc,td,tu,tp,th,tm,tf,tg,tC,tx,t_,ty=(0,i.c)(346),",
     settings_slot=(
         "function aH(){let e,t,a,n,i=(0,r.c)(7),o=(0,g.Ul)(A.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(aq,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(aY,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(eH.s,{slug:\"general-settings\"}),i[3]=t):t=i[3],i[4]===Symbol.for(\"react.memo_cache_sentinel\")?(a=(0,s.jsx)(j.m,{name:\"toys\",children:(0,s.jsx)(tX,{})}),i[4]=a):a=i[4],i[5]!==e?(n=(0,s.jsxs)(eG.P,{title:t,children:[e,a]}),i[5]=e,i[6]=n):n=i[6],n}",
         "function aH(){let e,t,a,n,i=(0,r.c)(7),o=(0,g.Ul)(A.ph);if(o){let t;i[1]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(aq,{}),i[1]=t):t=i[1],e=t}else{let t;i[2]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(aY,{}),i[2]=t):t=i[2],e=t}return i[3]===Symbol.for(\"react.memo_cache_sentinel\")?(t=(0,s.jsx)(eH.s,{slug:\"general-settings\"}),i[3]=t):t=i[3],i[4]===Symbol.for(\"react.memo_cache_sentinel\")?(a=(0,s.jsx)(j.m,{name:\"toys\",children:(0,s.jsx)(tX,{})}),i[4]=a):a=i[4],i[5]!==e?(n=(0,s.jsxs)(eG.P,{title:t,children:[e,(0,s.jsx)(globalThis.CodexMuxSettings,{Group:P.X,Stack:B.t,Row:D.ic,Button:X.$,Switch:N.l}),a]}),i[5]=e,i[6]=n):n=i[6],n}",
@@ -1270,6 +1130,10 @@ RENDERER_BUILD_26605 = replace(
         "function z(){let e,t,a,n,i=(0,r.c)(9),o=(0,g.gh)(L.u),l=(0,y.A)(),c=(0,F.iK)(m.Szl.showEducationalTips);return i[0]===Symbol.for(\"react.memo_cache_sentinel\")?(e=(0,s.jsx)(x.A,{...U.showEducationalTips}),i[0]=e):e=i[0],i[1]!==o?(t=e=>{(0,F.gc)(o,m.Szl.showEducationalTips,e)},i[1]=o,i[2]=t):t=i[2],i[3]!==l?(a=l.formatMessage(U.showEducationalTips),i[3]=l,i[4]=a):a=i[4],i[5]!==c||i[6]!==t||i[7]!==a?(n=(0,s.jsx)(D.ic,{label:e,control:(0,s.jsx)(N.l,{checked:c,onChange:t,ariaLabel:a})}),i[5]=c,i[6]=t,i[7]=a,i[8]=n):n=i[8],n}",
         "(0,s.jsxs)(P.X,{id:\"notifications\",children:[k,(0,s.jsx)(P.X.Content,{children:(0,s.jsx)(B.t,{children:(0,s.jsx)(t0.I,{})})})]})",
         "(0,s.jsx)(X.$,{color:\"ghost\",disabled:w,size:\"toolbar\",type:\"button\",onClick:d,children:u})",
+    ),
+    plugin_request_checks=(
+        "listMcpServers(e,t){return function(e,t,n,r,i){",
+        "u=e.sendRequest(\"mcpServerStatus/list\",n,a)",
     ),
     reset_query=(
         "function $(){let e,t=(0,r.c)(1);return(0,E.As)(),(0,p.Ul)(null),t[0]===Symbol.for(\"react.memo_cache_sentinel\")?(e={queryKey:[\"rate-limit-reset-credits\"],queryFn:K,select:V,refetchInterval:w.D.ONE_MINUTE,staleTime:w.D.FIVE_SECONDS},t[0]=e):e=t[0],(0,i.I)(e)}",
@@ -1297,10 +1161,21 @@ RENDERER_BUILD_26605 = replace(
         ",username:lA}),eZ[221]=tz",
         ",username:tP?.codexMuxIdentity&&!tJ?(globalThis.__codexMuxSelectedProfileAccountId&&tP.codexMuxIdentity.username?\"@\"+tP.codexMuxIdentity.username:null):lA}),eZ[221]=tz",
     ),
+    plugin_scope=(
+        "(w=(0,a.jsx)(er.P,{title:x,subtitle:b,action:M,children:z})",
+        "(w=(0,a.jsx)(er.P,{title:x,subtitle:b,action:M,children:[globalThis.CodexMuxPluginScope?.()??null,z]})",
+    ),
     thread_identifiers={
         "K": "L.x",
     },
     thread_anchor="function sD(e){let t,n=(0,a.c)(4),{onOpenPullRequestSidePanel:o,onForceShow:i,registerEnvironmentActionCommands:c}=e,",
+    thread_sections=(
+        "(x=(0,r.jsxs)(r.Fragment,{children:[c,d,u,m,h,p,g,v]}),P[29]=h",
+        "(x=(0,r.jsxs)(r.Fragment,{children:[c,d,u,m,h,p,(0,r.jsx)(CodexMuxThreadSubscription,{}),g,v]}),P[29]=h",
+    ),
+    composer_actions=(
+        "(0,o.jsxs)(k.r.FooterActions,{ref:er,spacing:\"none\",children:[$,null!=ee?(0,o.jsx)(\"div\",{className:\"ms-2 flex items-center\",children:ee}):null]})",
+    ),
     session_message=(
         "case\"user-message\":{let e,s,c,u,m,f,x,v,y,w,b,S,N,T,D,O,U,B,z,q,$,Z;W[30]!==eo?",
         "case\"user-message\":{{let codexMuxCard=globalThis.codexMuxSessionMessage(J,{conversationId:eo,cwd:ex,hostId:ev,compactActions:tC},codexMuxNativeMessage);if(codexMuxCard)return codexMuxCard;}let e,s,c,u,m,f,x,v,y,w,b,S,N,T,D,O,U,B,z,q,$,Z;W[30]!==eo?",
@@ -1308,6 +1183,10 @@ RENDERER_BUILD_26605 = replace(
     native_message=(
         "X=n(\"on57\");function ee(e){let t,",
         "X=n(\"on57\"),codexMuxNativeMessage=ee;function ee(e){let t,",
+    ),
+    fork_titles=(
+        "function({scope:e,dispatchMessageFromView:t,manager:n,readLatestImageEditTurnState:i}){let s,o;if(null==e)return;",
+        "function({scope:e,dispatchMessageFromView:t,manager:n,readLatestImageEditTurnState:i}){let s,o;if(null==e)return;codexMuxForkTitles(e,n);",
     ),
     fork_identifiers={
         "CODEX_MUX_SERVICES": "C.appServices",
@@ -1339,10 +1218,30 @@ RENDERER_BUILD_26605 = replace(
         "async function w(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(v.n0).transport&&(0,g.z4)(e,\"function\"==typeof t?t():t,(0,g.Rr)(e.get(v.y8)));let s=await f.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,_.M)(s)}catch(e){if(e instanceof m.fk&&[401,403,404].includes(e.status))return null;throw e}}",
         "async function w(e,{cause:t=\"unknown\",additionalHeaders:n,expectedIdentity:r,onResponseHeaders:i,signal:a}){try{a?.throwIfAborted(),\"push\"===e.get(v.n0).transport&&(0,g.z4)(e,\"function\"==typeof t?t():t,(0,g.Rr)(e.get(v.y8)));let s=await f.CodexRequest.safeGet(\"/wham/usage\",{additionalHeaders:{\"OAI-App-Brand\":l.C.toLowerCase(),\"x-openai-codex-pricing-chooser\":\"1\",...n,...null==r?{}:{[o.zBc]:r.accountId}},expectedIdentity:r,onResponseHeaders:i,signal:a});return(0,_.M)(await codexMuxFilterUsageStatus(s))}catch(e){if(e instanceof m.fk&&[401,403,404].includes(e.status))return null;throw e}}",
     ),
+    usage_export="a.d(t,{RateLimitResetModal:()=>es})",
+    menu_jsx="o",
+    profile_query=(
+        "let e=await h.CodexRequest.safeGet(\"/wham/profiles/me\")",
+        "let e=await codexMuxProfileData(globalThis.__codexMuxSelectedProfileAccountId??null)",
+    ),
     fork_injection_anchor="var r=n(\"K6lt\"),i=n(\"zTeN\"),a=n(\"DBCl\"),s=n(\"hms3\"),",
     startup=(
         "]).then(o.bind(o,\"oWtO\"));return e()})().then(e=>c.render(e))",
         "]).then(o.bind(o,\"oWtO\"));await Promise.all([o.e(543449),o.e(904485),o.e(851321),o.e(62425)]).then(o.bind(o,\"NyjU\"));return e()})().then(e=>c.render(e))",
+    ),
+    plugin_request=(
+        "async sendRequest(e,t,n){if(null==this.dispatchMessage)throw Error(\"AppServerRequestClient is missing a message dispatcher\");return\"config/read\"===e?",
+        "async sendRequest(e,t,n){if(null==this.dispatchMessage)throw Error(\"AppServerRequestClient is missing a message dispatcher\");t=codexMuxScopePluginRequest(e,t);return\"config/read\"===e?",
+    ),
+    profile_page_patches=(
+        (
+            "let r=await (null==n?s.Request.safeGet(\"/profiles/me/page\",{...d&&{parameters:{query:{include_search_visibility:!0}}},signal:t,additionalHeaders:{\"ChatGPT-Account-ID\":e}}):s.Request.safeGet(\"/profiles/{username}/page\",{parameters:{path:{username:n},query:{personal:a,...d&&{include_search_visibility:!0},workspace_slug:a?void 0:u}},signal:t,expectedErrorStatuses:[403,404],additionalHeaders:{\"ChatGPT-Account-ID\":e}}));return t.aborted||l?.(\"success\",r.is_self?\"self\":\"other\"),r",
+            "let r=await (null==n?s.Request.safeGet(\"/profiles/me/page\",{...d&&{parameters:{query:{include_search_visibility:!0}}},signal:t,additionalHeaders:{\"ChatGPT-Account-ID\":e}}):s.Request.safeGet(\"/profiles/{username}/page\",{parameters:{path:{username:n},query:{personal:a,...d&&{include_search_visibility:!0},workspace_slug:a?void 0:u}},signal:t,expectedErrorStatuses:[403,404],additionalHeaders:{\"ChatGPT-Account-ID\":e}}));return t.aborted||l?.(\"success\",r.is_self?\"self\":\"other\"),await codexMuxProfilePageData(r)",
+        ),
+        (
+            "function d(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.map(e=>({date:e.start_date,credits:e.chat_turns}))}}",
+            "function d(e){return null==e?void 0:{tokens:e.map(e=>({date:e.start_date,credits:e.tokens})),chats:e.every(e=>typeof e.chat_turns===\"number\")?e.map(e=>({date:e.start_date,credits:e.chat_turns})):void 0}}",
+        ),
     ),
 )
 
@@ -1491,7 +1390,16 @@ RENDERER_BUILD_38623 = RendererBuild(
     ),
 )
 
-RENDERER_BUILDS = (RENDERER_BUILD_25894, RENDERER_BUILD_26605, RENDERER_BUILD_38623)
+# 38863 renames one minified local in the user-message dispatch.
+RENDERER_BUILD_38863 = replace(
+    RENDERER_BUILD_38623,
+    session_message=(
+        "case\"user-message\":{let e,a,i,s,c,u,p,h,g,v,y,w,b,S,N,L,U,z,K,G,H,J,Q,Y,X,et,en;W[29]!==es?",
+        "case\"user-message\":{{let codexMuxCard=globalThis.codexMuxSessionMessage(B,{conversationId:es,cwd:ep,hostId:ef,compactActions:ty},codexMuxNativeMessage);if(codexMuxCard)return codexMuxCard;}let e,a,i,s,c,u,p,h,g,v,y,w,b,S,N,L,U,z,K,G,H,J,Q,Y,X,et,en;W[29]!==es?",
+    ),
+)
+
+RENDERER_BUILDS = (RENDERER_BUILD_26605, RENDERER_BUILD_38623, RENDERER_BUILD_38863)
 
 class RendererBundle:
     """One renderer file whose anchors are each replaced exactly once."""
